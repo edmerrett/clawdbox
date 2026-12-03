@@ -4,7 +4,7 @@ import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clawdSprites } from '../src/anim/clawd.js';
-import { THEMES, activeTheme, christmasIdle, withTheme } from '../src/anim/themes.js';
+import { THEMES, activeTheme, christmasIdle, newYearIdle, withTheme } from '../src/anim/themes.js';
 import { PIXELS, STATES, fromAnimFile, loopMs, toAnimFile } from '../src/anim/types.js';
 import { animationBytes } from '../src/protocol/divoom.js';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../src/daemon/settings.js';
@@ -45,6 +45,24 @@ test('the Christmas idle has a tree, a star, Clawd in a Santa hat, and twinkles'
   // feet on the same row as every standard pose, so switching to and from it never jumps
   const feet = (f: typeof f0) => Math.max(...f.pixels.flatMap((p, i) => (eq(p, [0xd9, 0x6f, 0x4f]) ? [Math.floor(i / 16)] : [])));
   assert.equal(feet(f0), feet(clawdSprites().idle.frames[0]));
+});
+
+test('New Year: Clawd lights a rocket, it bursts, and the sparks spell HNY', () => {
+  const frames = newYearIdle().frames;
+  const lit = (f: (typeof frames)[0], x: number, y: number) => f.pixels[x + 16 * y].some((v) => v > 0);
+  assert.ok(lit(frames[0], 14, 11) && lit(frames[0], 12, 9), 'a rocket on its stand and a lit match');
+  assert.ok(!lit(frames[4], 14, 11), 'the rocket has left the stand');
+  // H's crossbar, N's diagonal, Y's stem: the letters are there once it has burst, and not before
+  const hny: [number, number][] = [
+    [3, 2],
+    [7, 1],
+    [8, 2],
+    [12, 4],
+  ];
+  const at = frames.findIndex((f) => hny.every(([x, y]) => lit(f, x, y)));
+  assert.ok(at > 6, `HNY appears after the burst (frame ${at})`);
+  assert.ok(!hny.every(([x, y]) => lit(frames[0], x, y)), 'not while the match is struck');
+  assert.notDeepEqual(frames[at + 1].pixels, frames[at + 2].pixels, 'HNY twinkles');
 });
 
 test('withTheme overrides only what the theme draws and leaves the base set alone', () => {

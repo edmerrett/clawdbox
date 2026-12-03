@@ -167,64 +167,169 @@ const GRASS: Rgb = [0x30, 0xa0, 0x30];
 
 /* ---------- New Year ---------- */
 
-/** A party hat on Clawd's head (columns 6-9 when he stands at x 2). */
-const PARTY_HAT = ['.WW.', '.PP.', 'PYYP', 'PPPP'];
+/** A low party hat (it has to stay under the HNY on rows 0-4), on Clawd's head when he stands at x 0. */
+const PARTY_HAT = ['.YP.', 'PPYP'];
+const MATCH: Rgb = [0x8a, 0x5a, 0x30];
+const FLAME: Rgb[] = [
+  [0xff, 0xa0, 0x10],
+  [0xff, 0xe0, 0x40],
+];
+const ROCKET: Rgb = [0xe0, 0x20, 0x20];
+const SPARK_COLS: Rgb[] = [GOLD, [0x40, 0xc0, 0xff], PINK, [0x60, 0xff, 0x60]];
+/** "HNY" in a 3x5 / 4x5 pixel font, columns 2-13, rows 0-4. */
+const HNY = [
+  'X.X.X..X.X.X', //
+  'X.X.XX.X.X.X',
+  'XXX.X.XX..X.',
+  'X.X.X..X..X.',
+  'X.X.X..X..X.',
+];
+const HNY_X = 2;
+/** Where the rocket bursts: the middle of the HNY. */
+const BURST: [number, number] = [8, 2];
 
-/**
- * One firework at (cx, cy) at `phase` 0-7: the rocket climbs, bursts, spreads and fades.
- * Returns nothing for the quiet phase, so two fireworks offset by half a loop take turns.
- */
-function firework(c: Canvas, cx: number, cy: number, phase: number, col: Rgb, dim: Rgb) {
-  const orth = (r: number, k: Rgb) =>
-    [
-      [r, 0],
-      [-r, 0],
-      [0, r],
-      [0, -r],
-    ].forEach(([dx, dy]) => c.set(cx + dx, cy + dy, k));
-  const diag = (r: number, k: Rgb, dy = 0) =>
-    [
-      [r, r],
-      [-r, r],
-      [r, -r],
-      [-r, -r],
-    ].forEach(([dx, d]) => c.set(cx + dx, cy + d + dy, k));
-  switch (phase) {
-    case 0:
-      c.set(cx, cy + 4, dim);
-      break;
-    case 1:
-      c.set(cx, cy + 2, col);
-      c.set(cx, cy + 3, dim);
-      break;
-    case 2:
-      c.set(cx, cy, WHITE);
-      orth(1, col);
-      break;
-    case 3:
-      orth(2, col);
-      diag(1, col);
-      c.set(cx, cy, WHITE);
-      break;
-    case 4:
-      orth(3, dim);
-      diag(2, col);
-      break;
-    case 5:
-      diag(2, dim, 1); // the sparks start to fall
-      break;
-  }
+/** The rocket standing ready beside Clawd: nose on row 10, fins on row 13, its stick and fuse on row 14. */
+function rocketOnStand(c: Canvas) {
+  c.set(14, 10, GOLD);
+  c.rect(14, 11, 1, 3, ROCKET);
+  c.set(14, 12, WHITE);
+  c.set(13, 13, ROCKET);
+  c.set(15, 13, ROCKET);
+  c.set(14, 14, MATCH);
 }
 
-/** Clawd in a party hat, fireworks bursting either side of him in turn. */
-export function newYearIdle(): Anim {
-  const HAT_PAL = { W: WHITE, P: PINK, Y: GOLD };
-  return loop(8, 200, (c, i) => {
-    firework(c, 3, 3, i, GOLD, GOLD_DIM);
-    firework(c, 12, 3, (i + 4) % 8, [0x40, 0xc0, 0xff], [0x20, 0x60, 0x90]);
-    clawd(c, 2, CLAWD_TOP, i === 6);
-    c.blit(PARTY_HAT, 6, CLAWD_TOP - 4, HAT_PAL);
+/** The rocket in flight, nose at (x, y) and travelling up and to the left, with a fading trail behind. */
+function rocketFlying(c: Canvas, x: number, y: number) {
+  c.set(x + 2, y + 3, GOLD_DIM);
+  c.set(x + 2, y + 4, GOLD_DIM);
+  c.set(x + 1, y + 2, GOLD);
+  c.set(x + 1, y + 1, ROCKET);
+  c.set(x, y, WHITE);
+}
+
+/** The HNY, each letter its own colour; `shift` moves the colours along, `dim` for it forming and fading. */
+function hny(c: Canvas, shift: number, dim = false) {
+  HNY.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== 'X') continue;
+      const letter = x < 4 ? 0 : x < 9 ? 1 : 2;
+      const col = SPARK_COLS[(letter + shift) % SPARK_COLS.length];
+      c.set(HNY_X + x, y, dim ? [col[0] >> 1, col[1] >> 1, col[2] >> 1] : col);
+    }
   });
+}
+
+/**
+ * Clawd, in a party hat, strikes a match and lights a rocket; it shoots up and bursts, and the sparks
+ * settle into HNY, which twinkles, then fades for the next one.
+ */
+export function newYearIdle(): Anim {
+  const [bx, by] = BURST;
+  const ring = (c: Canvas, pts: [number, number][], cols: Rgb[]) =>
+    pts.forEach(([dx, dy], k) => c.set(bx + dx, by + dy, cols[k % cols.length]));
+  /** [ms, draw the sky and ground for this step]; Clawd and his hat go on top of every one. */
+  const steps: [number, (c: Canvas) => void][] = [
+    // strike the match
+    [300, (c) => (rocketOnStand(c), c.set(12, 10, MATCH), c.set(12, 9, FLAME[0]))],
+    // light the fuse
+    [200, (c) => (rocketOnStand(c), c.set(12, 10, MATCH), c.set(12, 9, FLAME[1]), c.set(14, 14, FLAME[1]))],
+    // it fizzes
+    [200, (c) => (rocketOnStand(c), c.set(14, 14, WHITE), c.set(13, 15, FLAME[0]), c.set(15, 15, FLAME[1]))],
+    // whoosh
+    [150, (c) => (rocketFlying(c, 13, 7), c.set(14, 14, GOLD_DIM))],
+    [150, (c) => rocketFlying(c, 11, 5)],
+    [150, (c) => rocketFlying(c, 9, 3)],
+    // bang
+    [
+      150,
+      (c) => (
+        c.set(bx, by, WHITE),
+        ring(
+          c,
+          [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ],
+          [GOLD],
+        )
+      ),
+    ],
+    [
+      150,
+      (c) => (
+        c.set(bx, by, WHITE),
+        ring(
+          c,
+          [
+            [2, 0],
+            [-2, 0],
+            [0, 2],
+            [0, -2],
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1],
+          ],
+          SPARK_COLS,
+        )
+      ),
+    ],
+    [
+      150,
+      (c) =>
+        ring(
+          c,
+          [
+            [4, 0],
+            [-4, 0],
+            [0, 3],
+            [0, -2],
+            [3, 2],
+            [-3, 2],
+            [3, -2],
+            [-3, -2],
+            [5, 1],
+            [-5, 1],
+            [2, 3],
+            [-2, 3],
+          ],
+          SPARK_COLS,
+        ),
+    ],
+    // the sparks settle into HNY
+    [
+      200,
+      (c) => (
+        hny(c, 0, true),
+        ring(
+          c,
+          [
+            [5, 2],
+            [-6, 2],
+            [4, -2],
+            [-4, 3],
+          ],
+          [WHITE],
+        )
+      ),
+    ],
+    [300, (c) => hny(c, 0)],
+    [300, (c) => hny(c, 1)],
+    [300, (c) => hny(c, 2)],
+    [200, (c) => hny(c, 2, true)],
+  ];
+  return {
+    name: 'idle',
+    frames: steps.map(([ms, draw], i) => {
+      const c = new Canvas();
+      draw(c);
+      clawd(c, 0, CLAWD_TOP, i === 11);
+      c.blit(PARTY_HAT, 4, CLAWD_TOP - 2, { P: PINK, Y: GOLD });
+      return { ms, pixels: c.pixels() };
+    }),
+  };
 }
 
 /* ---------- Valentine's Day ---------- */

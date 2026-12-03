@@ -7,7 +7,7 @@
   (1-26 Dec), Happy New Year (31 Dec-1 Jan), Valentine's Day (14 Feb), Easter (Good Friday-Easter Monday), Ramadan,
   Eid (al-Fitr and al-Adha) and Halloween (25-31 Oct). Easter, Ramadan and Eid are worked out each year, so no update
   is needed when they move. Out of season you get the standard idle.
-- Six new idle animations: New Year fireworks, a Valentine's heart, an Easter egg hatching, a Ramadan lantern, Eid
+- Six new idle animations: Clawd lighting a New Year rocket that bursts into "HNY", a Valentine's heart, an Easter egg hatching, a Ramadan lantern, Eid
   bunting and a Halloween jack-o'-lantern.
 - **Choose Themes** in the menu bar: tick the themes you celebrate, untick the rest (also
   `clawdbox themes list | enable <theme> | disable <theme>` and `POST /themes?theme=<theme>&on=1|0`). An unticked

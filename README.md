@@ -93,12 +93,12 @@ Code mod below always shows the standard idle.)
 
 <br clear="right">
 
-<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, New Year fireworks, Valentine's hearts, an Easter egg hatching, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
+<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, Clawd lighting a New Year rocket that bursts into HNY, Valentine's hearts, an Easter egg hatching, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
 
 | Theme | When (built-in) | Clawd… |
 | --- | --- | --- |
 | Christmas | 1 - 26 December | in a Santa hat beside a twinkling tree, snow falling |
-| Happy New Year | 31 December - 1 January | in a party hat, fireworks bursting either side |
+| Happy New Year | 31 December - 1 January | in a party hat, lights a rocket; it bursts and the sparks spell HNY |
 | Valentine's Day | 14 February | rosy-cheeked beside a beating heart, little hearts floating up |
 | Easter | Good Friday - Easter Monday | in bunny ears; an egg rocks, cracks and a chick pops out |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
