@@ -507,6 +507,100 @@ export function halloweenIdle(): Anim {
   });
 }
 
+/* ---------- Diwali ---------- */
+
+const DIYA: Rgb = [0xb0, 0x60, 0x18];
+const DIYA_RIM: Rgb = [0xe8, 0xa0, 0x30];
+const STICK: Rgb = [0x80, 0x80, 0x80];
+const LIGHT_COLS: Rgb[] = [GOLD, [0xff, 0x40, 0x80], [0x40, 0xd0, 0xff], [0x60, 0xff, 0x60], [0xff, 0x80, 0x10]];
+/** A clay lamp, five wide: rim and bowl, its flame drawn above the middle. */
+const DIYA_ART = ['RDDDR', '.DDD.'];
+
+/** The diya with its rim's top-left at (x, y), the flame flickering tall and short. */
+function diya(c: Canvas, x: number, y: number, i: number) {
+  c.blit(DIYA_ART, x, y, { R: DIYA_RIM, D: DIYA });
+  c.set(x + 2, y - 1, i % 2 ? GOLD : [0xff, 0x90, 0x10]);
+  if (i % 3 !== 1) c.set(x + 2, y - 2, i % 2 ? [0xff, 0x90, 0x10] : WHITE);
+  if (i % 4 === 0) c.set(x + 2, y - 3, GOLD_DIM);
+}
+
+/** Clawd with a sparkler beside a glowing diya, a string of lights twinkling overhead. */
+export function diwaliIdle(): Anim {
+  // the sparkler's sparks: a plus and a cross in turn around its tip
+  const tip: [number, number] = [14, 6];
+  const plus: [number, number][] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  const cross: [number, number][] = [
+    [1, 1],
+    [-1, 1],
+    [1, -1],
+    [-1, -1],
+  ];
+  return loop(8, 200, (c, i) => {
+    // lights on a sagging string: every other column, row 1 or 2
+    for (let x = 0; x < 16; x += 2) c.set(x, x % 4 === 2 ? 2 : 1, LIGHT_COLS[(x / 2 + i) % LIGHT_COLS.length]);
+    clawd(c, 0, CLAWD_TOP, i === 5);
+    c.set(12, 9, STICK);
+    c.set(13, 8, STICK);
+    c.set(13, 7, STICK);
+    c.set(...tip, WHITE);
+    (i % 2 ? cross : plus).forEach(([dx, dy], k) => c.set(tip[0] + dx, tip[1] + dy, k % 2 ? GOLD : WHITE));
+    if (i % 4 === 0) c.set(tip[0] + 2 - (i % 8 ? 0 : 4), tip[1] - 2, GOLD_DIM); // a stray spark
+    diya(c, 11, 13, i);
+  });
+}
+
+/* ---------- Chinese New Year ---------- */
+
+const LANTERN_RED: Rgb[] = [
+  [0xe0, 0x10, 0x10],
+  [0xff, 0x30, 0x20],
+];
+const CRACKER: Rgb = [0xd0, 0x10, 0x10];
+const CRACKER_DARK: Rgb = [0x80, 0x08, 0x08];
+
+/** A red lantern, rows 0-5: gold cap, round glowing body with a darker rib, gold base. */
+const LANTERN_ART = ['.GGG.', '.RrR.', 'RRrRR', 'RRrRR', '.RrR.', '.GGG.'];
+
+/** A red lantern centred on column `x`, glowing, its tassel (row 6) swinging. */
+function redLantern(c: Canvas, x: number, i: number, phase: number) {
+  const k = (i + phase) % 4;
+  c.blit(LANTERN_ART, x - 2, 0, { G: GOLD, R: LANTERN_RED[k % 2], r: [0xa0, 0x08, 0x08] });
+  c.set(x + [0, 1, 0, -1][k], 6, GOLD);
+}
+
+/** Clawd under two swaying red lanterns, a string of firecrackers popping beside him. */
+export function chineseNewYearIdle(): Anim {
+  const pops: [number, number][][] = [
+    [[13, 13]],
+    [
+      [12, 12],
+      [14, 14],
+      [15, 12],
+    ],
+    [[14, 13]],
+    [
+      [12, 14],
+      [15, 13],
+      [13, 11],
+    ],
+  ];
+  return loop(8, 200, (c, i) => {
+    redLantern(c, 3, i, 0);
+    redLantern(c, 9, i, 2);
+    // the firecracker string, hanging from row 2 at column 14
+    c.set(14, 2, GOLD);
+    for (let y = 3; y <= 10; y++) c.set(y % 2 ? 13 : 15, y, y % 4 < 2 ? CRACKER : CRACKER_DARK);
+    for (let y = 3; y <= 10; y++) c.set(14, y, GOLD_DIM);
+    clawd(c, 0, CLAWD_TOP, i === 6);
+    pops[i % 4].forEach(([x, y], k) => c.set(x, y, k === 0 ? WHITE : GOLD));
+  });
+}
+
 /* ---------- the registry ---------- */
 
 const idleTheme = (name: string, label: string, draw: () => Anim): Theme => ({ name, label, sprites: () => ({ idle: draw() }) });
@@ -519,6 +613,8 @@ export const THEMES: Record<string, Theme> = {
   easter: idleTheme('easter', 'Easter', easterIdle),
   ramadan: idleTheme('ramadan', 'Ramadan', ramadanIdle),
   eid: idleTheme('eid', 'Eid', eidIdle),
+  diwali: idleTheme('diwali', 'Diwali', diwaliIdle),
+  chinesenewyear: idleTheme('chinesenewyear', 'Chinese New Year', chineseNewYearIdle),
   halloween: idleTheme('halloween', 'Halloween', halloweenIdle),
 };
 

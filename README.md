@@ -93,7 +93,7 @@ Code mod below always shows the standard idle.)
 
 <br clear="right">
 
-<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, Clawd lighting a New Year rocket that bursts into HNY, Valentine's hearts, an Easter egg hatching, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
+<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, Clawd lighting a New Year rocket that bursts into HNY, Valentine's hearts, an Easter egg hatching, a Diwali diya and sparkler, Chinese New Year lanterns and firecrackers, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
 
 | Theme | When (built-in) | Clawd… |
 | --- | --- | --- |
@@ -101,12 +101,16 @@ Code mod below always shows the standard idle.)
 | Happy New Year | 31 December - 1 January | in a party hat, lights a rocket; it bursts and the sparks spell HNY |
 | Valentine's Day | 14 February | rosy-cheeked beside a beating heart, little hearts floating up |
 | Easter | Good Friday - Easter Monday | in bunny ears; an egg rocks, cracks and a chick pops out |
+| Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
+| Chinese New Year | New Year's Eve and the first week | under two swaying red lanterns, firecrackers popping |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
 | Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | hopping under bunting, a crescent and a present |
 | Halloween | 25 - 31 October | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
 
 The dates that move are worked out, not listed, so the calendar is right every year without an update: Easter by the
-Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node. Every day runs midnight to
+Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node, Chinese New Year and Diwali
+from the moon and the Sun (new moons to the minute, by Meeus's *Astronomical Algorithms*; tested against the published
+dates). Every day runs midnight to
 midnight, local time, and the daemon checks the clock every minute, so a theme arrives on its first day by itself.
 `clawdbox themes calendar [year]` lists the dates.
 
@@ -127,6 +131,8 @@ edit within a minute. The first entry that matches a day wins:
     { "theme": "christmas", "from": "12-01", "to": "12-26" },
     { "theme": "valentines", "on": "02-14" },
     { "theme": "easter", "easter": [-2, 1] },
+    { "theme": "diwali", "diwali": [-2, 2] },
+    { "theme": "chinesenewyear", "chineseNewYear": [-1, 6] },
     { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
     { "theme": "ramadan", "hijri": { "month": 9 } },
     { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }
@@ -135,7 +141,7 @@ edit within a minute. The first entry that matches a day wins:
 ```
 
 `from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, handy if your community sights the moon a
-day apart from Umm al-Qura); `easter` is days from Easter Sunday; `hijri` is an Islamic month with optional days. An
+day apart from Umm al-Qura); `easter`, `diwali` and `chineseNewYear` are days from Easter Sunday, Diwali (Lakshmi Puja) and the Lunar New Year's first day; `hijri` is an Islamic month with optional days. An
 entry that is not understood is skipped and logged, never the whole file. To see a theme out of season,
 `clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lunarNewYear, diwali, newMoonAfter, fromJd, toJd } from '../src/anim/astro.js';
 import { DEFAULT_CALENDAR, easterSunday, hijriDate, nextTheme, parseCalendar, ruleMatches, themeOn } from '../src/anim/calendar.js';
 import { THEMES } from '../src/anim/themes.js';
 import { ThemePicker } from '../src/daemon/theme-picker.js';
@@ -45,7 +46,8 @@ test('date ranges: inclusive, wrap over New Year, one-off years', () => {
 });
 
 test('nextTheme finds the next change', () => {
-  assert.deepEqual(nextTheme(day('2026-11-02'), DEFAULT_CALENDAR), { theme: 'christmas', date: '2026-12-01' });
+  assert.deepEqual(nextTheme(day('2026-11-02'), DEFAULT_CALENDAR), { theme: 'diwali', date: '2026-11-06' });
+  assert.deepEqual(nextTheme(day('2026-11-12'), DEFAULT_CALENDAR), { theme: 'christmas', date: '2026-12-01' });
   assert.deepEqual(nextTheme(day('2026-12-03'), DEFAULT_CALENDAR), { theme: 'newyear', date: '2026-12-31' });
   assert.equal(nextTheme(day('2026-12-03'), []), null);
 });
@@ -151,11 +153,13 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
     [
       'newyear 2026-01-01 2026-01-01',
       'valentines 2026-02-14 2026-02-14',
-      'ramadan 2026-02-18 2026-03-19',
+      'chinesenewyear 2026-02-16 2026-02-23',
+      'ramadan 2026-02-24 2026-03-19',
       'eid 2026-03-20 2026-03-22',
       'easter 2026-04-03 2026-04-06',
       'eid 2026-05-27 2026-05-30',
       'halloween 2026-10-25 2026-10-31',
+      'diwali 2026-11-06 2026-11-10',
       'christmas 2026-12-01 2026-12-26',
       'newyear 2026-12-31 2026-12-31',
     ],
@@ -172,10 +176,78 @@ test('skipped themes are passed over: an overlapping theme shows instead, and a 
   assert.equal(p.pick(day('2026-04-04'), c(['easter'], 'easter'))?.name, 'easter', 'a pin previews even a skipped theme');
   const info = p.info(day('2026-12-03'), c(['christmas', 'newyear']));
   assert.equal(info.theme, null);
-  assert.deepEqual(info.next, { theme: 'ramadan', label: 'Ramadan', from: '2027-02-08' }, 'next skips what you do not want');
+  assert.deepEqual(
+    info.next,
+    { theme: 'chinesenewyear', label: 'Chinese New Year', from: '2027-02-05' },
+    'next skips what you do not want',
+  );
   assert.deepEqual(
     info.list.filter((t) => !t.on).map((t) => t.name),
     ['christmas', 'newyear'],
   );
   assert.ok(!p.year(2026, ['ramadan', 'eid']).some((s) => s.theme === 'ramadan' || s.theme === 'eid'));
+});
+
+test('Chinese New Year from the moon and the Sun matches the published dates, leap-month winters included', () => {
+  const published: Record<number, string> = {
+    2000: '2-5',
+    2006: '1-29',
+    2015: '2-19',
+    2020: '1-25',
+    2021: '2-12',
+    2022: '2-1',
+    2023: '1-22',
+    2024: '2-10',
+    2025: '1-29',
+    2026: '2-17',
+    2027: '2-6',
+    2028: '1-26',
+    2029: '2-13',
+    2030: '2-3',
+    2031: '1-23',
+    2032: '2-11',
+    2033: '1-31',
+    2034: '2-19',
+    2035: '2-8',
+    2036: '1-28',
+    2037: '2-15',
+    2038: '2-4',
+    2039: '1-24',
+    2040: '2-12',
+  };
+  for (const [y, md] of Object.entries(published)) assert.equal(lunarNewYear(+y).join('-'), md, `Chinese New Year ${y}`);
+  // always between 21 January and 20 February
+  for (let y = 2000; y <= 2100; y++) {
+    const [m, d] = lunarNewYear(y);
+    assert.ok((m === 1 && d >= 21) || (m === 2 && d <= 20), `${y}: ${m}-${d}`);
+  }
+});
+
+test('Diwali from the new moon matches the published dates', () => {
+  const published: Record<number, string> = {
+    2020: '11-14',
+    2021: '11-4',
+    2022: '10-24',
+    2023: '11-12',
+    2024: '11-1',
+    2025: '10-20',
+    2026: '11-8',
+    2027: '10-29',
+    2028: '10-17',
+    2029: '11-5',
+    2030: '10-26',
+  };
+  for (const [y, md] of Object.entries(published)) assert.equal(diwali(+y).join('-'), md, `Diwali ${y}`);
+});
+
+test('new moons are right to the minute', () => {
+  // published times (UT): 6 Feb 2027 15:56, 2 Feb 2030 16:07, 21 Oct 2025 12:25
+  for (const [from, at] of [
+    ['2027-02-01', '2027-02-06T15:56'],
+    ['2030-01-28', '2030-02-02T16:07'],
+    ['2025-10-15', '2025-10-21T12:25'],
+  ]) {
+    const nm = fromJd(newMoonAfter(toJd(new Date(from)))).getTime();
+    assert.ok(Math.abs(nm - Date.parse(`${at}:00Z`)) < 2 * 60_000, `${at}: got ${new Date(nm).toISOString()}`);
+  }
 });

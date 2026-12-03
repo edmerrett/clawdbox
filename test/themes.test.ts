@@ -96,7 +96,17 @@ test('every theme follows the LED rules, keeps Clawd and his feet where they alw
       assert.equal(feetRow(f0), standardFeet, `${t.name}: feet on the standard row, so switching never jumps`);
     }
   }
-  assert.deepEqual(Object.keys(THEMES).sort(), ['christmas', 'easter', 'eid', 'halloween', 'newyear', 'ramadan', 'valentines']);
+  assert.deepEqual(Object.keys(THEMES).sort(), [
+    'chinesenewyear',
+    'christmas',
+    'diwali',
+    'easter',
+    'eid',
+    'halloween',
+    'newyear',
+    'ramadan',
+    'valentines',
+  ]);
 });
 
 test('the active theme follows the date; out of season there is none', () => {
@@ -121,9 +131,16 @@ test('the active theme follows the date; out of season there is none', () => {
   assert.equal(on('2026-04-06'), 'easter');
   assert.equal(on('2026-04-07'), null);
   // Ramadan 1447 (Umm al-Qura): 18 Feb - 19 Mar 2026; Eid al-Fitr 20-22 Mar; Eid al-Adha 27-30 May
-  assert.equal(on('2026-02-17'), null);
-  assert.equal(on('2026-02-18'), 'ramadan');
+  assert.equal(on('2026-02-15'), null);
+  assert.equal(on('2026-02-16'), 'chinesenewyear', "Chinese New Year's Eve (New Year is 17 Feb 2026)");
+  assert.equal(on('2026-02-23'), 'chinesenewyear', 'and its first week, which overlaps the start of Ramadan');
+  assert.equal(on('2026-02-24'), 'ramadan');
   assert.equal(on('2026-03-19'), 'ramadan');
+  // Diwali 2026 is 8 November: Dhanteras (6th) to Bhai Dooj (10th)
+  assert.equal(on('2026-11-05'), null);
+  assert.equal(on('2026-11-06'), 'diwali');
+  assert.equal(on('2026-11-10'), 'diwali');
+  assert.equal(on('2026-11-11'), null);
   assert.equal(on('2026-03-20'), 'eid');
   assert.equal(on('2026-03-22'), 'eid');
   assert.equal(on('2026-03-23'), null);

@@ -2,8 +2,9 @@
  * The theme calendar: which theme is in season on a given day, read off the system clock.
  *
  * Dates that move every year are worked out, not listed: Easter by the Gregorian computus,
- * Ramadan and Eid from the Islamic (Umm al-Qura) calendar built into Node's Intl. So the
- * default calendar below is right for any year without a code change.
+ * Ramadan and Eid from the Islamic (Umm al-Qura) calendar built into Node's Intl, Chinese New
+ * Year and Diwali from the moon and the Sun (astro.ts). So the default calendar below is right
+ * for any year without a code change.
  *
  * To change the dates without an update, put a `themes.json` next to settings.json
  * (see `defaultCalendarPath`); the daemon reads it again whenever it changes:
@@ -12,6 +13,8 @@
  *       { "theme": "christmas", "from": "12-01", "to": "12-26" },     // every year, inclusive
  *       { "theme": "valentines", "on": "02-14" },                     // one day every year
  *       { "theme": "easter", "easter": [-2, 1] },                     // Good Friday to Easter Monday
+ *       { "theme": "chinesenewyear", "chineseNewYear": [-1, 6] },     // days from its first day
+ *       { "theme": "diwali", "diwali": [-2, 2] },                     // days from Lakshmi Puja
  *       { "theme": "ramadan", "hijri": { "month": 9 } },              // the whole Islamic month
  *       { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
  *       { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }  // one year only
@@ -22,9 +25,18 @@
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { diwali, lunarNewYear } from './astro.js';
+
+/** Festivals that fall on a worked-out day each year; a rule names one and a span of days around it. */
+export type Anchor = 'easter' | 'chineseNewYear' | 'diwali';
 
 export type CalendarRule = { theme: string } & (
-  { from: string; to: string } | { on: string } | { easter: [number, number] } | { hijri: { month: number; from?: number; to?: number } }
+  | { from: string; to: string }
+  | { on: string }
+  | { easter: [number, number] }
+  | { chineseNewYear: [number, number] }
+  | { diwali: [number, number] }
+  | { hijri: { month: number; from?: number; to?: number } }
 );
 
 /** Every year, with no updates. Short events first: the first match wins. */
@@ -33,6 +45,8 @@ export const DEFAULT_CALENDAR: CalendarRule[] = [
   { theme: 'christmas', from: '12-01', to: '12-26' },
   { theme: 'valentines', on: '02-14' },
   { theme: 'easter', easter: [-2, 1] }, // Good Friday to Easter Monday
+  { theme: 'diwali', diwali: [-2, 2] }, // the five days, Dhanteras to Bhai Dooj
+  { theme: 'chinesenewyear', chineseNewYear: [-1, 6] }, // New Year's Eve and the first week
   { theme: 'eid', hijri: { month: 10, from: 1, to: 3 } }, // Eid al-Fitr
   { theme: 'eid', hijri: { month: 12, from: 10, to: 13 } }, // Eid al-Adha
   { theme: 'ramadan', hijri: { month: 9 } },
@@ -53,6 +67,26 @@ const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** A day number (days since 1970-01-01) for a calendar date; no time zones involved. */
 const dayNo = (y: number, m: number, d: number) => Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
 const localDayNo = (t: Date) => dayNo(t.getFullYear(), t.getMonth() + 1, t.getDate());
+
+export const ANCHORS: readonly Anchor[] = ['easter', 'chineseNewYear', 'diwali'];
+const ANCHOR_DATE: Record<Anchor, (year: number) => [number, number]> = {
+  easter: (y) => easterSunday(y),
+  chineseNewYear: lunarNewYear,
+  diwali,
+};
+const ANCHOR_NAMES: Record<Anchor, string> = { easter: 'Easter Sunday', chineseNewYear: 'Chinese New Year', diwali: 'Diwali' };
+const anchorCache = new Map<string, number>();
+/** The day number of `anchor` in `year` (worked out once per year). */
+function anchorDay(anchor: Anchor, year: number): number {
+  const key = `${anchor}:${year}`;
+  let n = anchorCache.get(key);
+  if (n === undefined) {
+    const [m, d] = ANCHOR_DATE[anchor](year);
+    n = dayNo(year, m, d);
+    anchorCache.set(key, n);
+  }
+  return n;
+}
 
 /** Easter Sunday (Western) of `year`, as [month, day]: the anonymous Gregorian computus. */
 export function easterSunday(year: number): [number, number] {
@@ -111,12 +145,13 @@ export function ruleMatches(rule: CalendarRule, t: Date): boolean {
     const [a, b] = [+f[1] * 100 + +f[2], +to[1] * 100 + +to[2]];
     return a <= b ? a <= md && md <= b : md >= a || md <= b; // from > to wraps over New Year
   }
-  if ('easter' in rule) {
-    // this year's Easter, and next year's for a window that reaches back over New Year
-    return [y, y + 1].some((ey) => {
-      const [m, d] = easterSunday(ey);
-      const e = dayNo(ey, m, d);
-      return e + rule.easter[0] <= today && today <= e + rule.easter[1];
+  for (const anchor of ANCHORS) {
+    if (!(anchor in rule)) continue;
+    const [first, last] = (rule as unknown as Record<Anchor, [number, number]>)[anchor];
+    // last year's, this year's and next year's, for a span that reaches over New Year
+    return [y - 1, y, y + 1].some((ay) => {
+      const a = anchorDay(anchor, ay);
+      return a + first <= today && today <= a + last;
     });
   }
   if ('hijri' in rule) {
@@ -178,12 +213,13 @@ export function parseCalendar(raw: unknown, known: readonly string[]): { rules: 
       if (!dateOk(o.from) || !dateOk(o.to)) return bad('"from" and "to" must be "MM-DD" or "YYYY-MM-DD"');
       if (YMD.test(o.from) !== YMD.test(o.to)) return bad('"from" and "to" must both have a year, or neither');
       rules.push({ theme, from: o.from, to: o.to });
-    } else if ('easter' in o) {
-      const ea = o.easter;
+    } else if (ANCHORS.some((a) => a in o)) {
+      const anchor = ANCHORS.find((a) => a in o)!;
+      const ea = o[anchor];
       if (!Array.isArray(ea) || ea.length !== 2 || !ea.every((n) => Number.isInteger(n) && Math.abs(n) <= 120) || ea[0] > ea[1]) {
-        return bad('"easter" must be [first, last] days from Easter Sunday, e.g. [-2, 1]');
+        return bad(`"${anchor}" must be [first, last] days from ${ANCHOR_NAMES[anchor]}, e.g. [-2, 1]`);
       }
-      rules.push({ theme, easter: [ea[0], ea[1]] });
+      rules.push({ theme, [anchor]: [ea[0], ea[1]] } as CalendarRule);
     } else if ('hijri' in o) {
       const h = o.hijri as Record<string, unknown> | null;
       const day = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 30);
@@ -200,7 +236,7 @@ export function parseCalendar(raw: unknown, known: readonly string[]): { rules: 
         },
       });
     } else {
-      bad('needs one of "on", "from"/"to", "easter" or "hijri"');
+      bad(`needs one of "on", "from"/"to", ${ANCHORS.map((a) => `"${a}"`).join(', ')} or "hijri"`);
     }
   });
   return { rules, errors };
