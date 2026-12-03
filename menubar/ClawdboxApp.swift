@@ -41,6 +41,16 @@ struct DaemonState: Decodable {
         let theme: String?
         /// The theme in season, or else the next one in the calendar, e.g. "Christmas".
         let label: String?
+        /// Every theme, whether the user wants it, and its next dates (older daemons do not send this).
+        let list: [Entry]?
+        struct Entry: Decodable {
+            let name: String
+            let label: String
+            let on: Bool
+            /// Its current or next run, as local days ("2027-03-26").
+            let from: String?
+            let to: String?
+        }
     }
     let current: String
     let pending: String
@@ -633,6 +643,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let themesRow = SwitchRow(title: "Enable Themes")
     /// What the switch was flipped to, until the daemon reports it (so a poll in flight cannot flip it back).
     private var themesWanted: Bool?
+    /// Choose Themes: tick the ones you want shown in their season (some celebrate Easter, some Eid, some neither).
+    private let chooseThemesItem = NSMenuItem(title: "Choose Themes", action: nil, keyEquivalent: "")
+    private let chooseThemesMenu = NSMenu()
+    /// What the submenu was last built from, so it is rebuilt only when that changes.
+    private var chooseThemesShown: [String] = []
     /// The executable was replaced at this identity; relaunch once it has stayed the same for a moment.
     private var replacedBy: String?
     /// A one-off update line ("Checking…", "Update installed…"), shown until the menu has been seen with it.
@@ -708,6 +723,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         themesRow.onChange = { [weak self] on in self?.setThemes(on) }
         themesItem.view = themesRow
         menu.addItem(themesItem)
+        chooseThemesItem.submenu = chooseThemesMenu
+        chooseThemesItem.isHidden = true
+        menu.addItem(chooseThemesItem)
 
         let restart = NSMenuItem(title: "Restart Daemon", action: #selector(restartDaemon), keyEquivalent: "r")
         restart.target = self
@@ -849,6 +867,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         themesRow.isOn = themesWanted ?? (themes?.enabled == true)
         themesRow.isEnabled = themes != nil
         themesRow.toolTip = "Seasonal art, picked by date, in place of the standard idle view (\(themes?.label ?? "Christmas"))"
+
+        // Choose Themes: one ticked item per theme, with its next dates; hidden for daemons too old to send them.
+        let list = themes?.list ?? []
+        chooseThemesItem.isHidden = list.isEmpty
+        let shown = list.map { "\($0.name):\($0.on):\($0.from ?? ""):\($0.to ?? "")" }
+        if shown != chooseThemesShown {
+            chooseThemesShown = shown
+            chooseThemesMenu.removeAllItems()
+            let note = NSMenuItem(title: "Shown in their season while themes are on", action: nil, keyEquivalent: "")
+            note.isEnabled = false
+            chooseThemesMenu.addItem(note)
+            chooseThemesMenu.addItem(.separator())
+            for t in list {
+                let it = NSMenuItem(title: themeTitle(t), action: #selector(toggleTheme(_:)), keyEquivalent: "")
+                it.target = self
+                it.representedObject = t.name
+                it.state = t.on ? .on : .off
+                chooseThemesMenu.addItem(it)
+            }
+        }
+    }
+
+    private static let isoDay: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    private static let shortDay: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("d MMM")
+        return f
+    }()
+
+    /// "Easter (26 Mar – 29 Mar)", or just the name when it is not in the next year.
+    private func themeTitle(_ t: DaemonState.Themes.Entry) -> String {
+        guard let a = t.from.flatMap({ AppDelegate.isoDay.date(from: $0) }),
+              let b = t.to.flatMap({ AppDelegate.isoDay.date(from: $0) }) else { return t.label }
+        let from = AppDelegate.shortDay.string(from: a)
+        let to = AppDelegate.shortDay.string(from: b)
+        return "\(t.label) (\(from == to ? from : "\(from) – \(to)"))"
     }
 
     // MARK: actions
@@ -879,6 +938,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         themesWanted = on
         var url = URLComponents(url: daemonBase.appendingPathComponent("themes"), resolvingAgainstBaseURL: false)!
         url.queryItems = [URLQueryItem(name: "enabled", value: on ? "1" : "0")]
+        post(url.url!)
+    }
+
+    /// Want or skip one theme; the daemon remembers it, and the calendar passes over skipped ones.
+    @objc private func toggleTheme(_ sender: NSMenuItem) {
+        guard reachable, let name = sender.representedObject as? String else { return }
+        let want = sender.state != .on
+        sender.state = want ? .on : .off
+        var url = URLComponents(url: daemonBase.appendingPathComponent("themes"), resolvingAgainstBaseURL: false)!
+        url.queryItems = [URLQueryItem(name: "theme", value: name), URLQueryItem(name: "on", value: want ? "1" : "0")]
         post(url.url!)
     }
 

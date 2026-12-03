@@ -110,6 +110,12 @@ Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built 
 midnight, local time, and the daemon checks the clock every minute, so a theme arrives on its first day by itself.
 `clawdbox themes calendar [year]` lists the dates.
 
+**Pick the ones you celebrate.** Not everyone marks every one of these, so under the switch, **Choose Themes** lists
+each theme with its next dates; untick any you'd rather not see (`clawdbox themes disable easter` /
+`enable easter`, or `clawdbox themes list`, from Terminal). An unticked theme is simply passed over: if another one
+overlaps it, that one shows, otherwise the standard idle does. New themes in later releases arrive ticked, so you can
+untick those too.
+
 **Your own dates, no update needed.** Put a `themes.json` beside the settings file
 (`~/Library/Application Support/clawdbox/themes.json`) and it replaces the built-in calendar; the daemon picks up every
 edit within a minute. The first entry that matches a day wins:

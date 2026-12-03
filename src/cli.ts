@@ -41,6 +41,7 @@ import { loadAnimSet } from './anim/load.js';
 import { THEMES } from './anim/themes.js';
 import { defaultCalendarPath } from './anim/calendar.js';
 import { ThemePicker } from './daemon/theme-picker.js';
+import { defaultSettingsPath, loadSettings } from './daemon/settings.js';
 
 const PORT = DEFAULT_CONFIG.port;
 const UPDATE_HOURS = UPDATE_INTERVAL_MS / 3_600_000;
@@ -79,6 +80,8 @@ Usage:
   clawdbox themes on|off [--port ${PORT}]               seasonal art in place of the standard idle view, picked by date
                                                      (Christmas, New Year, Valentine's, Easter, Ramadan, Eid,
                                                      Halloween); remembered across restarts (menu bar: Enable Themes)
+  clawdbox themes list                               every theme, whether you want it, and its next dates
+  clawdbox themes enable|disable <theme>             choose which themes show (e.g. disable easter); remembered
   clawdbox themes pin <theme> | auto                 preview one theme whatever the date; auto follows the calendar
   clawdbox themes calendar [YEAR]                    list when each theme shows (built-in dates, or your themes.json)
 
@@ -526,14 +529,31 @@ function cmdThemeCalendar(yearArg: string | undefined): void {
   const year = yearArg ? parseInt(yearArg, 10) : new Date().getFullYear();
   if (!Number.isInteger(year) || year < 1970 || year > 2200) throw new UsageError('themes calendar takes a year, e.g. 2027');
   const picker = new ThemePicker(defaultCalendarPath(), (m) => console.error(m));
-  const spans = picker.year(year);
-  const info = picker.info(new Date(), { themes: true, pin: null });
+  const { skip } = loadSettings(defaultSettingsPath());
+  const spans = picker.year(year, skip);
+  const info = picker.info(new Date(), { themes: true, pin: null, skip });
   console.log(
     `Theme calendar for ${year} (${info.calendar === 'built-in' ? `built-in; override with ${defaultCalendarPath()}` : info.calendar}):`,
   );
-  const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  for (const s of spans) console.log(`  ${s.label.padEnd(16)} ${s.from === s.to ? fmt(s.from) : `${fmt(s.from)} - ${fmt(s.to)}`}`);
+  for (const s of spans) console.log(`  ${s.label.padEnd(16)} ${span(s.from, s.to)}`);
   if (!spans.length) console.log('  (nothing)');
+  if (skip.length) console.log(`Skipped: ${skip.map((n) => THEMES[n]?.label ?? n).join(', ')} (clawdbox themes enable <theme>)`);
+}
+
+const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const span = (from: string, to: string) => (from === to ? dayLabel(from) : `${dayLabel(from)} - ${dayLabel(to)}`);
+
+/** Every theme, ticked if wanted, with its next dates (what the menu bar's Choose Themes shows). */
+function cmdThemeList(): void {
+  const settings = loadSettings(defaultSettingsPath());
+  const info = new ThemePicker(defaultCalendarPath()).info(new Date(), settings);
+  console.log(`Themes are ${settings.themes ? 'on' : 'off'}${info.theme ? `, showing ${THEMES[info.theme].label}` : ''}:`);
+  for (const t of info.list) {
+    console.log(
+      `  [${t.on ? 'x' : ' '}] ${t.name.padEnd(11)} ${t.label.padEnd(16)} ${t.from && t.to ? span(t.from, t.to) : '(not in the next year)'}`,
+    );
+  }
+  console.log('clawdbox themes disable <theme> / enable <theme> to choose');
 }
 
 async function cmdShow(cfg: DaemonConfig, state: string | undefined, hold: boolean): Promise<void> {
@@ -593,8 +613,14 @@ async function main(argv: string[]): Promise<void> {
         if (!name || !Object.hasOwn(THEMES, name)) throw new UsageError(`themes pin needs one of: ${Object.keys(THEMES).join(', ')}`);
         return postDaemon(cfg, `/themes?enabled=1&pin=${name}`);
       }
+      if (sub === 'enable' || sub === 'disable') {
+        const name = positionals[2];
+        if (!name || !Object.hasOwn(THEMES, name)) throw new UsageError(`themes ${sub} needs one of: ${Object.keys(THEMES).join(', ')}`);
+        return postDaemon(cfg, `/themes?theme=${name}&on=${sub === 'enable' ? 1 : 0}`);
+      }
+      if (sub === 'list') return cmdThemeList();
       if (sub === 'calendar') return cmdThemeCalendar(positionals[2]);
-      throw new UsageError('themes needs on, off, pin <theme>, auto or calendar');
+      throw new UsageError('themes needs on, off, list, enable <theme>, disable <theme>, pin <theme>, auto or calendar');
     }
     default:
       throw new UsageError(`unknown command "${cmd}" (try --help)`);

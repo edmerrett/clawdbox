@@ -121,8 +121,8 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   const path = join(dir, 'nested', 'settings.json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   assert.equal(DEFAULT_SETTINGS.themes, false);
-  saveSettings(path, { themes: true, pin: 'easter' });
-  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter' });
+  saveSettings(path, { themes: true, pin: 'easter', skip: ['ramadan'] });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter', skip: ['ramadan'] });
   if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o600);
   writeFileSync(path, '{not json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
@@ -131,7 +131,9 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   writeFileSync(path, '[true]');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   writeFileSync(path, '{"themes":true,"pin":"../x"}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, skip: [] });
+  writeFileSync(path, '{"themes":true,"skip":["easter",3,"easter","../x","eid"]}');
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, skip: ['easter', 'eid'] }, 'junk and repeats dropped');
 });
 
 test('the scheduler finds loop boundaries in a swapped set without touching its options', () => {

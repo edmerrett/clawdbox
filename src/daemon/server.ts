@@ -14,6 +14,7 @@
  *   POST /update-check   look for a newer release now -> the update part of /state
  *   POST /themes?enabled=1|0  turn seasonal themes on or off (saved across restarts) -> /state's `themes`
  *        &pin=<theme>|auto    show one theme whatever the date (to preview it), or follow the calendar again
+ *        &theme=<theme>&on=1|0  show that theme in its season, or pass over it (Choose Themes)
  *   GET  /               previewer page
  *   POST /event          only when `tcpEvents` is enabled (Claude Code's native http hooks)
  *
@@ -28,13 +29,21 @@ import { Anim, State, isState, toAnimFile } from '../anim/types.js';
 import { HookEvent } from './reducer.js';
 import { THEMES } from '../anim/themes.js';
 
+export interface ThemeChange {
+  enabled?: boolean;
+  /** A theme to show whatever the date; null follows the calendar again. */
+  pin?: string | null;
+  /** Show (on) or pass over (off) one theme when it is in season. */
+  want?: { theme: string; on: boolean };
+}
+
 export interface ServerDeps {
   onEvent(ev: HookEvent): void;
   onForce(state: State, hold?: boolean): void;
   onRelease(): void;
   checkUpdates(): Promise<unknown>;
-  /** Turn themes on or off, or pin one (null: follow the date); returns what /state reports under `themes`. */
-  setThemes(change: { enabled?: boolean; pin?: string | null }): unknown;
+  /** Turn themes on or off, pin one, or want/skip one; returns what /state reports under `themes`. */
+  setThemes(change: ThemeChange): unknown;
   status(): unknown;
   anims(): Record<State, Anim>;
   previewHtmlPath: string;
@@ -199,10 +208,19 @@ export async function startServers(opts: ServerOptions, deps: ServerDeps): Promi
       if (req.method === 'POST' && url.pathname === '/themes') {
         const v = url.searchParams.get('enabled');
         const pin = url.searchParams.get('pin');
-        if (v === null && pin === null) return json(res, 400, { error: 'give enabled=1|0 and/or pin=<theme>|auto' });
+        const theme = url.searchParams.get('theme');
+        const on = url.searchParams.get('on');
+        const known = `themes: ${Object.keys(THEMES).join(', ')}`;
+        if (v === null && pin === null && theme === null) {
+          return json(res, 400, { error: 'give enabled=1|0, pin=<theme>|auto and/or theme=<theme>&on=1|0' });
+        }
         if (v !== null && v !== '1' && v !== '0') return json(res, 400, { error: 'enabled must be 1 or 0' });
         if (pin !== null && pin !== 'auto' && !Object.hasOwn(THEMES, pin)) {
-          return json(res, 400, { error: `unknown theme ${pin} (themes: ${Object.keys(THEMES).join(', ')}, or auto)` });
+          return json(res, 400, { error: `unknown theme ${pin} (${known}, or auto)` });
+        }
+        if (theme !== null && !Object.hasOwn(THEMES, theme)) return json(res, 400, { error: `unknown theme ${theme} (${known})` });
+        if ((theme === null) !== (on === null) || (on !== null && on !== '1' && on !== '0')) {
+          return json(res, 400, { error: 'theme=<theme> goes with on=1|0' });
         }
         return json(
           res,
@@ -210,6 +228,7 @@ export async function startServers(opts: ServerOptions, deps: ServerDeps): Promi
           deps.setThemes({
             ...(v !== null && { enabled: v === '1' }),
             ...(pin !== null && { pin: pin === 'auto' ? null : pin }),
+            ...(theme !== null && { want: { theme, on: on === '1' } }),
           }),
         );
       }

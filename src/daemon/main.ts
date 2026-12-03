@@ -11,7 +11,7 @@ import { Display } from './display.js';
 import { Link, MockLink, RfcommLink, SerialLink } from './link.js';
 import { HookEvent, Reducer } from './reducer.js';
 import { DEFAULT_SCHEDULER, Scheduler } from './scheduler.js';
-import { startServers } from './server.js';
+import { ThemeChange, startServers } from './server.js';
 import { UpdateChecker } from './update-check.js';
 import { readFileSync } from 'node:fs';
 import { Theme, withTheme } from '../anim/themes.js';
@@ -185,12 +185,19 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
     if (anims[sched.current] !== before[sched.current]) reshow = true;
     log(`themes ${describe()}`);
   };
-  const setThemes = (change: { enabled?: boolean; pin?: string | null }) => {
+  const setThemes = (change: ThemeChange) => {
+    let skip = settings.skip;
+    if (change.want) {
+      const { theme: t, on } = change.want;
+      skip = on ? skip.filter((n) => n !== t) : skip.includes(t) ? skip : [...skip, t];
+    }
     const next = {
       themes: change.enabled ?? settings.themes,
       pin: change.pin === undefined ? settings.pin : change.pin,
+      skip,
     };
-    if (next.themes !== settings.themes || next.pin !== settings.pin) {
+    if (next.themes !== settings.themes || next.pin !== settings.pin || next.skip !== settings.skip) {
+      if (change.want) log(`theme ${change.want.theme} ${change.want.on ? 'wanted' : 'skipped'}`);
       Object.assign(settings, next);
       try {
         saveSettings(settingsPath, settings);

@@ -85,12 +85,12 @@ test('ThemePicker: built-in until themes.json appears, follows edits to it, back
   const path = join(dir, 'themes.json');
   const logs: string[] = [];
   const p = new ThemePicker(path, (m) => logs.push(m));
-  const on = { themes: true, pin: null };
+  const on = { themes: true, pin: null, skip: [] };
   assert.equal(p.pick(day('2026-12-03'), on)?.name, 'christmas');
-  assert.equal(p.pick(day('2026-12-03'), { themes: false, pin: null }), null, 'off is off');
+  assert.equal(p.pick(day('2026-12-03'), { themes: false, pin: null, skip: [] }), null, 'off is off');
   assert.equal(p.pick(day('2026-07-03'), on), null, 'nothing in season');
-  assert.equal(p.pick(day('2026-07-03'), { themes: true, pin: 'halloween' })?.name, 'halloween', 'a pin previews any theme');
-  assert.equal(p.pick(day('2026-07-03'), { themes: false, pin: 'halloween' }), null, 'but not while themes are off');
+  assert.equal(p.pick(day('2026-07-03'), { themes: true, pin: 'halloween', skip: [] })?.name, 'halloween', 'a pin previews any theme');
+  assert.equal(p.pick(day('2026-07-03'), { themes: false, pin: 'halloween', skip: [] }), null, 'but not while themes are off');
 
   writeFileSync(
     path,
@@ -124,7 +124,18 @@ test('ThemePicker: built-in until themes.json appears, follows edits to it, back
 
 test('ThemePicker.info: label and next theme for the menu bar', () => {
   const p = new ThemePicker(join(tmpdir(), 'clawdbox-no-such-dir', 'themes.json'));
-  assert.deepEqual(p.info(day('2026-12-03'), { themes: false, pin: null }), {
+  const { list, ...dec } = p.info(day('2026-12-03'), { themes: false, pin: null, skip: [] });
+  assert.equal(list.length, Object.keys(THEMES).length);
+  assert.deepEqual(
+    list[0],
+    { name: 'christmas', label: 'Christmas', on: true, from: '2026-12-03', to: '2026-12-26' },
+    'a current run starts today',
+  );
+  assert.deepEqual(
+    list.find((t) => t.name === 'easter'),
+    { name: 'easter', label: 'Easter', on: true, from: '2027-03-26', to: '2027-03-29' },
+  );
+  assert.deepEqual(dec, {
     enabled: false,
     theme: null,
     label: 'Christmas',
@@ -132,7 +143,7 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
     next: { theme: 'newyear', label: 'Happy New Year', from: '2026-12-31' },
     calendar: 'built-in',
   });
-  const july = p.info(day('2026-07-03'), { themes: true, pin: null });
+  const july = p.info(day('2026-07-03'), { themes: true, pin: null, skip: [] });
   assert.equal(july.theme, null);
   assert.equal(july.label, 'Halloween', 'out of season the label names what comes next');
   assert.deepEqual(
@@ -149,4 +160,22 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
       'newyear 2026-12-31 2026-12-31',
     ],
   );
+});
+
+test('skipped themes are passed over: an overlapping theme shows instead, and a pin still previews', () => {
+  const p = new ThemePicker(join(tmpdir(), 'clawdbox-no-such-dir', 'themes.json'));
+  const c = (skip: string[], pin: string | null = null) => ({ themes: true, pin, skip });
+  assert.equal(p.pick(day('2027-02-14'), c([]))?.name, 'valentines');
+  assert.equal(p.pick(day('2027-02-14'), c(['valentines']))?.name, 'ramadan', "Ramadan takes Valentine's Day when it is skipped");
+  assert.equal(p.pick(day('2027-02-14'), c(['valentines', 'ramadan'])), null);
+  assert.equal(p.pick(day('2026-04-04'), c(['easter'])), null);
+  assert.equal(p.pick(day('2026-04-04'), c(['easter'], 'easter'))?.name, 'easter', 'a pin previews even a skipped theme');
+  const info = p.info(day('2026-12-03'), c(['christmas', 'newyear']));
+  assert.equal(info.theme, null);
+  assert.deepEqual(info.next, { theme: 'ramadan', label: 'Ramadan', from: '2027-02-08' }, 'next skips what you do not want');
+  assert.deepEqual(
+    info.list.filter((t) => !t.on).map((t) => t.name),
+    ['christmas', 'newyear'],
+  );
+  assert.ok(!p.year(2026, ['ramadan', 'eid']).some((s) => s.theme === 'ramadan' || s.theme === 'eid'));
 });

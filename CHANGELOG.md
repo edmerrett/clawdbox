@@ -9,10 +9,14 @@
   is needed when they move. Out of season you get the standard idle.
 - Six new idle animations: New Year fireworks, a Valentine's heart, an Easter egg hatching, a Ramadan lantern, Eid
   bunting and a Halloween jack-o'-lantern.
+- **Choose Themes** in the menu bar: tick the themes you celebrate, untick the rest (also
+  `clawdbox themes list | enable <theme> | disable <theme>` and `POST /themes?theme=<theme>&on=1|0`). An unticked
+  theme is passed over, so an overlapping one (or the standard idle) shows instead. Themes added later arrive ticked.
 - A `themes.json` beside settings.json replaces the built-in dates; edits apply within a minute, no restart.
 - `clawdbox themes calendar [year]` lists the dates; `clawdbox themes pin <theme>` previews one out of season and
   `clawdbox themes auto` goes back to the calendar (also `POST /themes?pin=<theme>|auto`).
-- `/state`'s `themes` gains `pinned`, `next` (the next theme and its first day) and `calendar` (where the dates came from).
+- `/state`'s `themes` gains `pinned`, `next` (the next wanted theme and its first day), `list` (every theme, whether
+  it is wanted, and its next dates) and `calendar` (where the dates came from).
 
 ## 0.5.2
 

@@ -11,9 +11,16 @@ export interface Settings {
   themes: boolean;
   /** A theme shown whatever the date (to preview it), or null: the date picks (src/anim/calendar.ts). */
   pin: string | null;
+  /**
+   * Themes the user does not want (menu bar → Choose Themes). Kept as the ones turned off, not the
+   * ones turned on, so a theme added in a later release shows up ticked and can be unticked.
+   */
+  skip: string[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { themes: false, pin: null };
+export const DEFAULT_SETTINGS: Settings = { themes: false, pin: null, skip: [] };
+
+const THEME_NAME = /^[a-z]{1,32}$/;
 
 export function defaultSettingsPath(): string {
   const base =
@@ -34,7 +41,10 @@ export function loadSettings(path: string): Settings {
   const o = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     themes: typeof o.themes === 'boolean' ? o.themes : DEFAULT_SETTINGS.themes,
-    pin: typeof o.pin === 'string' && /^[a-z]{1,32}$/.test(o.pin) ? o.pin : DEFAULT_SETTINGS.pin,
+    pin: typeof o.pin === 'string' && THEME_NAME.test(o.pin) ? o.pin : DEFAULT_SETTINGS.pin,
+    skip: Array.isArray(o.skip)
+      ? [...new Set(o.skip.filter((v): v is string => typeof v === 'string' && THEME_NAME.test(v)))].slice(0, 64)
+      : [],
   };
 }
 

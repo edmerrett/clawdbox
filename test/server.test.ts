@@ -148,6 +148,18 @@ test('/themes pins a theme for preview, and auto unpins; unknown themes are refu
   assert.deepEqual(themeCalls, [{ pin: 'halloween' }, { enabled: true, pin: null }]);
 });
 
+test('/themes?theme=&on= wants or skips one theme, and validates both', async () => {
+  themeCalls.length = 0;
+  assert.equal((await post('/themes?theme=easter&on=0', '')).status, 200);
+  assert.equal((await post('/themes?theme=easter&on=1', '')).status, 200);
+  assert.equal((await post('/themes?theme=easter', '')).status, 400, 'on is required');
+  assert.equal((await post('/themes?on=1', '')).status, 400, 'theme is required');
+  assert.equal((await post('/themes?theme=easter&on=maybe', '')).status, 400);
+  assert.equal((await post('/themes?theme=__proto__&on=0', '')).status, 400);
+  assert.equal((await post('/themes?theme=easter&on=0', '', { origin: 'https://evil.example' })).status, 403);
+  assert.deepEqual(themeCalls, [{ want: { theme: 'easter', on: false } }, { want: { theme: 'easter', on: true } }]);
+});
+
 test('/anims follows a swapped animation set', async () => {
   let set = clawdSprites();
   const s3 = await startServers(
