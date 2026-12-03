@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Themes follow the calendar.** Enable Themes now shows the theme in season, read off the system clock: Christmas
+  (1-26 Dec), Happy New Year (31 Dec-1 Jan), Valentine's Day (14 Feb), Easter (Good Friday-Easter Monday), Ramadan,
+  Eid (al-Fitr and al-Adha) and Halloween (25-31 Oct). Easter, Ramadan and Eid are worked out each year, so no update
+  is needed when they move. Out of season you get the standard idle.
+- Six new idle animations: New Year fireworks, a Valentine's heart, an Easter egg hatching, a Ramadan lantern, Eid
+  bunting and a Halloween jack-o'-lantern.
+- A `themes.json` beside settings.json replaces the built-in dates; edits apply within a minute, no restart.
+- `clawdbox themes calendar [year]` lists the dates; `clawdbox themes pin <theme>` previews one out of season and
+  `clawdbox themes auto` goes back to the calendar (also `POST /themes?pin=<theme>|auto`).
+- `/state`'s `themes` gains `pinned`, `next` (the next theme and its first day) and `calendar` (where the dates came from).
+
 ## 0.5.2
 
 ### Fixed

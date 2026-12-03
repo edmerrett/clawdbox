@@ -38,6 +38,9 @@ import { Device } from './daemon/device.js';
 import { BleDisplay, BleMode, resolvePython } from './daemon/ble-display.js';
 import { Display } from './daemon/display.js';
 import { loadAnimSet } from './anim/load.js';
+import { THEMES } from './anim/themes.js';
+import { defaultCalendarPath } from './anim/calendar.js';
+import { ThemePicker } from './daemon/theme-picker.js';
 
 const PORT = DEFAULT_CONFIG.port;
 const UPDATE_HOURS = UPDATE_INTERVAL_MS / 3_600_000;
@@ -73,8 +76,11 @@ Usage:
   clawdbox show <state> [--hold] [--port ${PORT}]       tell a running daemon to show a state until the next hook
                                                      event (--hold: until \`clawdbox release\`)
   clawdbox release [--port ${PORT}]                     drop a forced state; the panel follows the hooks again
-  clawdbox themes on|off [--port ${PORT}]               seasonal art (Christmas) in place of the standard idle view;
-                                                     remembered across restarts (also in the menu bar: Enable Themes)
+  clawdbox themes on|off [--port ${PORT}]               seasonal art in place of the standard idle view, picked by date
+                                                     (Christmas, New Year, Valentine's, Easter, Ramadan, Eid,
+                                                     Halloween); remembered across restarts (menu bar: Enable Themes)
+  clawdbox themes pin <theme> | auto                 preview one theme whatever the date; auto follows the calendar
+  clawdbox themes calendar [YEAR]                    list when each theme shows (built-in dates, or your themes.json)
 
 States: ${STATES.join(', ')}
 `;
@@ -515,6 +521,21 @@ async function postDaemon(cfg: DaemonConfig, path: string): Promise<void> {
   }
 }
 
+/** Print when each theme shows in a year, from the same calendar the daemon uses. */
+function cmdThemeCalendar(yearArg: string | undefined): void {
+  const year = yearArg ? parseInt(yearArg, 10) : new Date().getFullYear();
+  if (!Number.isInteger(year) || year < 1970 || year > 2200) throw new UsageError('themes calendar takes a year, e.g. 2027');
+  const picker = new ThemePicker(defaultCalendarPath(), (m) => console.error(m));
+  const spans = picker.year(year);
+  const info = picker.info(new Date(), { themes: true, pin: null });
+  console.log(
+    `Theme calendar for ${year} (${info.calendar === 'built-in' ? `built-in; override with ${defaultCalendarPath()}` : info.calendar}):`,
+  );
+  const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  for (const s of spans) console.log(`  ${s.label.padEnd(16)} ${s.from === s.to ? fmt(s.from) : `${fmt(s.from)} - ${fmt(s.to)}`}`);
+  if (!spans.length) console.log('  (nothing)');
+}
+
 async function cmdShow(cfg: DaemonConfig, state: string | undefined, hold: boolean): Promise<void> {
   if (!state || !isState(state)) throw new UsageError(`show needs a state: ${STATES.join(', ')}`);
   await postDaemon(cfg, `/show/${state}${hold ? '?hold=1' : ''}`);
@@ -564,9 +585,16 @@ async function main(argv: string[]): Promise<void> {
     case 'release':
       return postDaemon(cfg, '/release');
     case 'themes': {
-      const on = positionals[1];
-      if (on !== 'on' && on !== 'off') throw new UsageError('themes needs on or off');
-      return postDaemon(cfg, `/themes?enabled=${on === 'on' ? 1 : 0}`);
+      const sub = positionals[1];
+      if (sub === 'on' || sub === 'off') return postDaemon(cfg, `/themes?enabled=${sub === 'on' ? 1 : 0}`);
+      if (sub === 'auto') return postDaemon(cfg, '/themes?pin=auto');
+      if (sub === 'pin') {
+        const name = positionals[2];
+        if (!name || !Object.hasOwn(THEMES, name)) throw new UsageError(`themes pin needs one of: ${Object.keys(THEMES).join(', ')}`);
+        return postDaemon(cfg, `/themes?enabled=1&pin=${name}`);
+      }
+      if (sub === 'calendar') return cmdThemeCalendar(positionals[2]);
+      throw new UsageError('themes needs on, off, pin <theme>, auto or calendar');
     }
     default:
       throw new UsageError(`unknown command "${cmd}" (try --help)`);

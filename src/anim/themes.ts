@@ -4,9 +4,11 @@
  *
  * A theme only overrides the states it draws; everything else stays the standard Clawd.
  * The panel's states, timing and priorities never change, only what a state looks like.
+ * Which theme shows when is the calendar's business (calendar.ts): by date, no updates needed.
  */
 import { Anim, Rgb, State } from './types.js';
 import { Canvas, BLACK } from './canvas.js';
+import { CalendarRule, DEFAULT_CALENDAR, themeOn } from './calendar.js';
 
 export interface Theme {
   /** Stable id, used in settings and /state. */
@@ -134,16 +136,294 @@ export function christmasIdle(): Anim {
   return { name: 'idle', frames };
 }
 
+/* ---------- shared bits for the other themes ---------- */
+
+/** Clawd's feet are on this row in every standard pose; themes keep them there. */
+const FEET = 14;
+const CLAWD_TOP = FEET - CLAWD.length + 1;
+
+/** Clawd at column `x`, his head on row `top` (blinks when `blink`). */
+function clawd(c: Canvas, x: number, top = CLAWD_TOP, blink = false) {
+  c.blit(blink ? CLAWD_BLINK : CLAWD, x, top, PAL);
+}
+
+/** A loop of `n` frames of `ms` each, drawn by `draw(canvas, frame)`. */
+function loop(n: number, ms: number, draw: (c: Canvas, i: number) => void): Anim {
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    const c = new Canvas();
+    draw(c, i);
+    frames.push({ ms, pixels: c.pixels() });
+  }
+  return { name: 'idle', frames };
+}
+
+const GOLD: Rgb = [0xff, 0xc8, 0x20];
+const GOLD_DIM: Rgb = [0x90, 0x70, 0x10];
+const PINK: Rgb = [0xff, 0x60, 0xa0];
+const PINK_DIM: Rgb = [0x90, 0x30, 0x60];
+const RED: Rgb = [0xff, 0x20, 0x40];
+const GRASS: Rgb = [0x30, 0xa0, 0x30];
+
+/* ---------- New Year ---------- */
+
+/** A party hat on Clawd's head (columns 6-9 when he stands at x 2). */
+const PARTY_HAT = ['.WW.', '.PP.', 'PYYP', 'PPPP'];
+
+/**
+ * One firework at (cx, cy) at `phase` 0-7: the rocket climbs, bursts, spreads and fades.
+ * Returns nothing for the quiet phase, so two fireworks offset by half a loop take turns.
+ */
+function firework(c: Canvas, cx: number, cy: number, phase: number, col: Rgb, dim: Rgb) {
+  const orth = (r: number, k: Rgb) =>
+    [
+      [r, 0],
+      [-r, 0],
+      [0, r],
+      [0, -r],
+    ].forEach(([dx, dy]) => c.set(cx + dx, cy + dy, k));
+  const diag = (r: number, k: Rgb, dy = 0) =>
+    [
+      [r, r],
+      [-r, r],
+      [r, -r],
+      [-r, -r],
+    ].forEach(([dx, d]) => c.set(cx + dx, cy + d + dy, k));
+  switch (phase) {
+    case 0:
+      c.set(cx, cy + 4, dim);
+      break;
+    case 1:
+      c.set(cx, cy + 2, col);
+      c.set(cx, cy + 3, dim);
+      break;
+    case 2:
+      c.set(cx, cy, WHITE);
+      orth(1, col);
+      break;
+    case 3:
+      orth(2, col);
+      diag(1, col);
+      c.set(cx, cy, WHITE);
+      break;
+    case 4:
+      orth(3, dim);
+      diag(2, col);
+      break;
+    case 5:
+      diag(2, dim, 1); // the sparks start to fall
+      break;
+  }
+}
+
+/** Clawd in a party hat, fireworks bursting either side of him in turn. */
+export function newYearIdle(): Anim {
+  const HAT_PAL = { W: WHITE, P: PINK, Y: GOLD };
+  return loop(8, 200, (c, i) => {
+    firework(c, 3, 3, i, GOLD, GOLD_DIM);
+    firework(c, 12, 3, (i + 4) % 8, [0x40, 0xc0, 0xff], [0x20, 0x60, 0x90]);
+    clawd(c, 2, CLAWD_TOP, i === 6);
+    c.blit(PARTY_HAT, 6, CLAWD_TOP - 4, HAT_PAL);
+  });
+}
+
+/* ---------- Valentine's Day ---------- */
+
+const HEART_BIG = ['.R.R.', 'RRRRR', 'RRRRR', '.RRR.', '..R..'];
+const HEART_SMALL = ['.....', '.R.R.', '.RRR.', '..R..'];
+const HEART_TINY = ['P.P', '.P.'];
+/** Little hearts drifting up behind Clawd: [x, row at frame 0]; up a row a frame, every 8 rows. */
+const FLOATERS: [number, number][] = [
+  [0, 1],
+  [4, 5],
+  [8, 2],
+  [12, 6],
+];
+
+/** Clawd, rosy-cheeked, beside a beating heart while little hearts float up. */
+export function valentinesIdle(): Anim {
+  // lub-dub, then rest
+  const beat = [true, false, true, false, false, false, false, false];
+  return loop(8, 200, (c, i) => {
+    for (const [x, y0] of FLOATERS) c.blit(HEART_TINY, x, (((y0 - i) % 8) + 8) % 8, { P: PINK_DIM });
+    clawd(c, 0, CLAWD_TOP, i === 5);
+    c.set(2, CLAWD_TOP + 1, PINK); // rosy cheeks
+    c.set(9, CLAWD_TOP + 1, PINK);
+    if (beat[i]) {
+      c.blit(HEART_BIG, 11, 11, { R: RED });
+      c.set(12, 12, PINK); // a shine
+    } else c.blit(HEART_SMALL, 11, 11, { R: RED });
+  });
+}
+
+/* ---------- Easter ---------- */
+
+const EAR_W: Rgb = [0xf0, 0xf0, 0xf0];
+const EAR_PINK: Rgb = [0xff, 0x90, 0xb0];
+/** Bunny ears over Clawd's head (he stands at x 0); `flop` bends the right one over. */
+const EARS = ['...WW..WW...', '...WP..PW...', '...WP..PW...', '...WW..WW...'];
+const EARS_FLOP = ['...WW....WW.', '...WP...PW..', '...WP..PW...', '...WW..WW...'];
+const EGG_PAL: Record<string, Rgb> = {
+  B: [0x40, 0x80, 0xff],
+  W: [0xf0, 0xf0, 0xf0],
+  P: PINK,
+  Y: GOLD,
+  C: [0xff, 0x80, 0x10], // the chick's beak
+  K: BLACK,
+};
+/** The egg at columns 12-15, rows 10-14: still, rocking, then hatched with a chick. */
+const EGG = ['.BB.', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
+const EGG_LEFT = ['BB..', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
+const EGG_RIGHT = ['..BB', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
+const EGG_HATCHED = ['.YY.', 'YKYC', 'WYYW', 'BPPB', '.BB.'];
+
+/** Clawd in bunny ears on the grass; one egg rocks, cracks, and a chick pops out. */
+export function easterIdle(): Anim {
+  const eggs = [EGG, EGG_LEFT, EGG, EGG_RIGHT, EGG, EGG_LEFT, EGG_HATCHED, EGG_HATCHED];
+  return loop(8, 250, (c, i) => {
+    // a little sun, its rays twinkling
+    c.rect(14, 0, 2, 2, GOLD);
+    c.set(i % 2 ? 13 : 12, i % 2 ? 0 : 1, GOLD_DIM);
+    c.set(i % 2 ? 14 : 15, i % 2 ? 3 : 2, GOLD_DIM);
+    c.rect(0, 15, 16, 1, GRASS);
+    c.set(11, 14, GRASS);
+    c.set(15, 14, GRASS);
+    c.set(0, 14, GRASS);
+    clawd(c, 0, CLAWD_TOP, i === 4);
+    c.blit(i === 6 || i === 7 ? EARS_FLOP : EARS, 0, CLAWD_TOP - 4, { W: EAR_W, P: EAR_PINK });
+    c.blit(eggs[i], 12, 10, EGG_PAL);
+  });
+}
+
+/* ---------- Ramadan ---------- */
+
+const MOON: Rgb = [0xff, 0xe0, 0x80];
+const LANTERN: Rgb = [0xc8, 0x98, 0x20];
+const GLOW: Rgb[] = [
+  [0xff, 0x90, 0x20],
+  [0xff, 0xb8, 0x40],
+  [0xff, 0xa0, 0x30],
+];
+/** A crescent opening to the right. */
+const CRESCENT = ['.MMM', 'MM..', 'M...', 'MM..', '.MMM'];
+/** A hanging lantern (fanous) at columns 11-15; L is the glass, F the flame. */
+const FANOUS = ['..Y..', '.YYY.', 'YYYYY', 'YLLLY', 'YLFLY', 'YLLLY', 'YYYYY', '.YYY.', '..Y..'];
+/** Stars as [x, y, frame offset]; each one dims for a frame or two of the loop. */
+const STARS: [number, number, number][] = [
+  [7, 1, 0],
+  [9, 4, 3],
+  [0, 6, 5],
+  [6, 5, 2],
+];
+
+/** Clawd under a crescent moon and twinkling stars, a lantern glowing beside him. */
+export function ramadanIdle(): Anim {
+  return loop(8, 250, (c, i) => {
+    c.blit(CRESCENT, 1, 0, { M: MOON });
+    for (const [x, y, k] of STARS) c.set(x, y, (i + k) % 4 === 0 ? GOLD_DIM : WHITE);
+    clawd(c, 0, CLAWD_TOP, i === 6);
+    c.blit(FANOUS, 11, 0, { Y: LANTERN, L: GLOW[i % 3], F: i % 2 ? WHITE : GOLD });
+  });
+}
+
+/* ---------- Eid ---------- */
+
+const FLAGS: Rgb[] = [[0x20, 0xb0, 0x50], GOLD, [0xf0, 0xf0, 0xf0]];
+const STRING: Rgb = [0x80, 0x60, 0x20];
+const BOX: Rgb = [0x20, 0xa0, 0x60];
+
+/** Bunting across the top: a string on row 0, flags hanging from it, their tips swinging. */
+function bunting(c: Canvas, i: number) {
+  c.rect(0, 0, 16, 1, STRING);
+  for (let f = 0; f < 5; f++) {
+    const x = 1 + f * 3;
+    const col = FLAGS[f % FLAGS.length];
+    c.rect(x, 1, 2, 1, col);
+    c.set(x + ((i + f) % 4 < 2 ? 0 : 1), 2, col);
+  }
+}
+
+/** Clawd hopping for joy under bunting, a crescent and star and a present beside him. */
+export function eidIdle(): Anim {
+  const hop = [0, 0, 1, 1, 0, 0, 0, 0];
+  const sparkle = [
+    [11, 9],
+    [14, 9],
+    [12, 5],
+    [10, 11],
+  ];
+  return loop(8, 200, (c, i) => {
+    bunting(c, i);
+    c.blit(['.MM', 'M..', 'M..', '.MM'], 12, 4, { M: GOLD });
+    c.set(15, 5, i % 4 < 2 ? WHITE : GOLD_DIM);
+    const [sx, sy] = sparkle[Math.floor(i / 2)];
+    c.set(sx, sy, WHITE);
+    clawd(c, 0, CLAWD_TOP - hop[i], i === 6);
+    c.rect(12, 12, 3, 3, BOX);
+    c.rect(13, 12, 1, 3, GOLD);
+    c.rect(12, 13, 3, 1, GOLD);
+    c.set(12, 11, GOLD);
+    c.set(14, 11, GOLD);
+  });
+}
+
+/* ---------- Halloween ---------- */
+
+const HAT_PURPLE: Rgb = [0x80, 0x30, 0xc0];
+const HAT_BAND: Rgb = [0x60, 0xd0, 0x40];
+const PUMPKIN: Rgb = [0xff, 0x70, 0x00];
+const STEM: Rgb = [0x30, 0x90, 0x20];
+const FULL_MOON: Rgb = [0xf0, 0xe8, 0xb0];
+const BAT: Rgb = [0x90, 0x90, 0xa8];
+const CANDLE: Rgb[] = [
+  [0xff, 0xe0, 0x40],
+  [0xff, 0xa0, 0x10],
+];
+/** A witch's hat over Clawd's head (he stands at x 0), its tip bent over. */
+const WITCH_HAT = ['......VV....', '.....VV.....', '....VVVV....', '....GGGG....', '.VVVVVVVVVV.'];
+/** A jack-o'-lantern at columns 11-15; F is the candlelight in its face. */
+const JACK = ['..S..', '.PPP.', 'PFPFP', 'PPPPP', 'PFFFP', '.PPP.'];
+const BAT_UP = ['B...B', '.BBB.'];
+const BAT_DOWN = ['.BBB.', 'B...B'];
+
+/** Clawd in a witch's hat beside a flickering jack-o'-lantern; a bat flaps across the moon. */
+export function halloweenIdle(): Anim {
+  return loop(8, 200, (c, i) => {
+    c.blit(['.MM.', 'MMMM', 'MMMM', '.MM.'], 12, 0, { M: FULL_MOON });
+    c.set(13, 1, [0xc8, 0xc0, 0x90]); // a crater
+    // the bat crosses two columns a frame, so it is back where it began after 8 frames
+    const bat = i % 2 ? BAT_DOWN : BAT_UP;
+    bat.forEach((row, dy) => {
+      for (let dx = 0; dx < row.length; dx++) if (row[dx] === 'B') c.set((2 * i + dx) % 16, 1 + dy, BAT);
+    });
+    clawd(c, 0, CLAWD_TOP, i === 5);
+    c.blit(WITCH_HAT, 0, CLAWD_TOP - 5, { V: HAT_PURPLE, G: HAT_BAND });
+    c.blit(JACK, 11, 9, { S: STEM, P: PUMPKIN, F: CANDLE[[0, 0, 1, 0, 1, 1, 0, 1][i]] });
+  });
+}
+
+/* ---------- the registry ---------- */
+
+const idleTheme = (name: string, label: string, draw: () => Anim): Theme => ({ name, label, sprites: () => ({ idle: draw() }) });
+
+/** Every theme, in the order the menu and docs list them. */
 export const THEMES: Record<string, Theme> = {
-  christmas: { name: 'christmas', label: 'Christmas', sprites: () => ({ idle: christmasIdle() }) },
+  christmas: idleTheme('christmas', 'Christmas', christmasIdle),
+  newyear: idleTheme('newyear', 'Happy New Year', newYearIdle),
+  valentines: idleTheme('valentines', "Valentine's Day", valentinesIdle),
+  easter: idleTheme('easter', 'Easter', easterIdle),
+  ramadan: idleTheme('ramadan', 'Ramadan', ramadanIdle),
+  eid: idleTheme('eid', 'Eid', eidIdle),
+  halloween: idleTheme('halloween', 'Halloween', halloweenIdle),
 };
 
 /**
- * The theme shown while themes are enabled. There is one theme today; when there are
- * more, this is where one is picked (by date, or by a setting).
+ * The theme in season on the local date of `now`, per `calendar` (see calendar.ts), or null
+ * when none is: themes enabled out of season show the standard Clawd.
  */
-export function activeTheme(_now: Date = new Date()): Theme {
-  return THEMES.christmas;
+export function activeTheme(now: Date = new Date(), calendar: readonly CalendarRule[] = DEFAULT_CALENDAR): Theme | null {
+  const name = themeOn(now, calendar);
+  return name ? (THEMES[name] ?? null) : null;
 }
 
 /** `base` with the theme's sprites laid over it (a new record; `base` is not changed). */

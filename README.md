@@ -85,14 +85,53 @@ is out, **Install Update…**.
 
 <img src="docs/sprites/christmas.gif" alt="Clawd in a Santa hat beside a twinkling Christmas tree, snow falling" width="128" align="right">
 
-Flip the **Enable Themes** switch in the menu and seasonal art takes over the idle view: for now, Clawd in a Santa
-hat beside a Christmas tree with twinkling fairy lights, a star and a present, while snow falls. The panel, the menu's
-digital Divoom and the previewer change at once; every other state is unchanged, and so is when Clawd switches.
-Switch it off for the standard idle. The choice is remembered across restarts and updates, and
-`clawdbox themes on` / `clawdbox themes off` does the same from Terminal. (The Claude Code mod below always shows the
-standard idle.)
+Flip the **Enable Themes** switch in the menu and seasonal art takes over the idle view, picked by the date on your
+Mac's clock. The panel, the menu's digital Divoom and the previewer change at once; every other state is unchanged, and
+so is when Clawd switches. Out of season (or with the switch off) you get the standard idle. The choice is remembered
+across restarts and updates, and `clawdbox themes on` / `clawdbox themes off` does the same from Terminal. (The Claude
+Code mod below always shows the standard idle.)
 
 <br clear="right">
+
+<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, New Year fireworks, Valentine's hearts, an Easter egg hatching, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
+
+| Theme | When (built-in) | Clawd… |
+| --- | --- | --- |
+| Christmas | 1 - 26 December | in a Santa hat beside a twinkling tree, snow falling |
+| Happy New Year | 31 December - 1 January | in a party hat, fireworks bursting either side |
+| Valentine's Day | 14 February | rosy-cheeked beside a beating heart, little hearts floating up |
+| Easter | Good Friday - Easter Monday | in bunny ears; an egg rocks, cracks and a chick pops out |
+| Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
+| Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | hopping under bunting, a crescent and a present |
+| Halloween | 25 - 31 October | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
+
+The dates that move are worked out, not listed, so the calendar is right every year without an update: Easter by the
+Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node. Every day runs midnight to
+midnight, local time, and the daemon checks the clock every minute, so a theme arrives on its first day by itself.
+`clawdbox themes calendar [year]` lists the dates.
+
+**Your own dates, no update needed.** Put a `themes.json` beside the settings file
+(`~/Library/Application Support/clawdbox/themes.json`) and it replaces the built-in calendar; the daemon picks up every
+edit within a minute. The first entry that matches a day wins:
+
+```json
+{
+  "calendar": [
+    { "theme": "newyear", "from": "12-31", "to": "01-01" },
+    { "theme": "christmas", "from": "12-01", "to": "12-26" },
+    { "theme": "valentines", "on": "02-14" },
+    { "theme": "easter", "easter": [-2, 1] },
+    { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
+    { "theme": "ramadan", "hijri": { "month": 9 } },
+    { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }
+  ]
+}
+```
+
+`from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, handy if your community sights the moon a
+day apart from Umm al-Qura); `easter` is days from Easter Sunday; `hijri` is an Islamic month with optional days. An
+entry that is not understood is skipped and logged, never the whole file. To see a theme out of season,
+`clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
 
 ## In Claude Code
 
@@ -157,7 +196,8 @@ original Evo over Bluetooth Classic. Clawdbox.app owns the Bluetooth permission 
 
 Every sprite is a few lines of ASCII in [`src/anim/clawd.ts`](src/anim/clawd.ts). Or draw your own in Aseprite or
 Piskel and run `clawdbox build-anims`; any state you don't draw falls back to the built-in one. Themes live in
-[`src/anim/themes.ts`](src/anim/themes.ts): a theme redraws any states it likes and Enable Themes lays it over the rest.
+[`src/anim/themes.ts`](src/anim/themes.ts): a theme redraws any states it likes and Enable Themes lays it over the rest;
+add it to the calendar in [`src/anim/calendar.ts`](src/anim/calendar.ts) (or your `themes.json`).
 [Art guide and LED rules →](art/README.md)
 
 ## Security

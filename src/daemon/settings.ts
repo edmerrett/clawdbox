@@ -9,9 +9,11 @@ import { dirname, join } from 'node:path';
 export interface Settings {
   /** Seasonal art replaces the standard idle view (see src/anim/themes.ts). */
   themes: boolean;
+  /** A theme shown whatever the date (to preview it), or null: the date picks (src/anim/calendar.ts). */
+  pin: string | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { themes: false };
+export const DEFAULT_SETTINGS: Settings = { themes: false, pin: null };
 
 export function defaultSettingsPath(): string {
   const base =
@@ -30,7 +32,10 @@ export function loadSettings(path: string): Settings {
     return { ...DEFAULT_SETTINGS };
   }
   const o = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  return { themes: typeof o.themes === 'boolean' ? o.themes : DEFAULT_SETTINGS.themes };
+  return {
+    themes: typeof o.themes === 'boolean' ? o.themes : DEFAULT_SETTINGS.themes,
+    pin: typeof o.pin === 'string' && /^[a-z]{1,32}$/.test(o.pin) ? o.pin : DEFAULT_SETTINGS.pin,
+  };
 }
 
 /** Write atomically (temp file + rename), folder 0700, file 0600. */

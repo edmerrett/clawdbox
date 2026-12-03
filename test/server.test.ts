@@ -15,7 +15,7 @@ const events: HookEvent[] = [];
 const forced: [State, boolean | undefined][] = [];
 let releases = 0;
 let updateChecks = 0;
-const themeCalls: boolean[] = [];
+const themeCalls: { enabled?: boolean; pin?: string | null }[] = [];
 const socketPath = join(mkdtempSync(join(tmpdir(), 'clawdbox-sock-')), 'hook.sock');
 const servers = await startServers(
   { port: 0, host: '127.0.0.1', socketPath, tcpEvents: false, log: () => {} },
@@ -24,9 +24,9 @@ const servers = await startServers(
     onForce: (s, hold) => forced.push([s, hold]),
     onRelease: () => releases++,
     checkUpdates: async () => ({ updateAvailable: false, checks: ++updateChecks }),
-    setThemes: (enabled) => {
-      themeCalls.push(enabled);
-      return { enabled, theme: enabled ? 'christmas' : null };
+    setThemes: (change) => {
+      themeCalls.push(change);
+      return { enabled: change.enabled ?? true, theme: change.enabled === false ? null : (change.pin ?? 'christmas') };
     },
     status: () => ({ current: 'idle' }),
     anims: () => clawdSprites(),
@@ -136,7 +136,16 @@ test('/themes turns themes on and off, validates its flag and refuses cross-orig
   assert.equal((await post('/themes', '')).status, 400);
   assert.equal((await post('/themes?enabled=1', '', { origin: 'https://evil.example' })).status, 403);
   assert.equal((await fetch(base + '/themes?enabled=1')).status, 404, 'GET does not toggle');
-  assert.deepEqual(themeCalls, [true, false]);
+  assert.deepEqual(themeCalls, [{ enabled: true }, { enabled: false }]);
+});
+
+test('/themes pins a theme for preview, and auto unpins; unknown themes are refused', async () => {
+  themeCalls.length = 0;
+  assert.deepEqual(await (await post('/themes?pin=halloween', '')).json(), { enabled: true, theme: 'halloween' });
+  assert.equal((await post('/themes?enabled=1&pin=auto', '')).status, 200);
+  assert.equal((await post('/themes?pin=hogmanay', '')).status, 400);
+  assert.equal((await post('/themes?pin=constructor', '')).status, 400, 'not fooled by Object.prototype');
+  assert.deepEqual(themeCalls, [{ pin: 'halloween' }, { enabled: true, pin: null }]);
 });
 
 test('/anims follows a swapped animation set', async () => {

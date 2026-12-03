@@ -12,7 +12,8 @@
  *        ?hold=1         ...or until released, whatever the hooks say
  *   POST /release        release a forced state; the panel follows the hooks again
  *   POST /update-check   look for a newer release now -> the update part of /state
- *   POST /themes?enabled=1|0  turn seasonal themes on or off (saved across restarts) -> {enabled, theme}
+ *   POST /themes?enabled=1|0  turn seasonal themes on or off (saved across restarts) -> /state's `themes`
+ *        &pin=<theme>|auto    show one theme whatever the date (to preview it), or follow the calendar again
  *   GET  /               previewer page
  *   POST /event          only when `tcpEvents` is enabled (Claude Code's native http hooks)
  *
@@ -25,14 +26,15 @@ import { connect } from 'node:net';
 import { dirname } from 'node:path';
 import { Anim, State, isState, toAnimFile } from '../anim/types.js';
 import { HookEvent } from './reducer.js';
+import { THEMES } from '../anim/themes.js';
 
 export interface ServerDeps {
   onEvent(ev: HookEvent): void;
   onForce(state: State, hold?: boolean): void;
   onRelease(): void;
   checkUpdates(): Promise<unknown>;
-  /** Turn themes on or off; returns what /state reports under `themes`. */
-  setThemes(enabled: boolean): unknown;
+  /** Turn themes on or off, or pin one (null: follow the date); returns what /state reports under `themes`. */
+  setThemes(change: { enabled?: boolean; pin?: string | null }): unknown;
   status(): unknown;
   anims(): Record<State, Anim>;
   previewHtmlPath: string;
@@ -196,8 +198,20 @@ export async function startServers(opts: ServerOptions, deps: ServerDeps): Promi
       }
       if (req.method === 'POST' && url.pathname === '/themes') {
         const v = url.searchParams.get('enabled');
-        if (v !== '1' && v !== '0') return json(res, 400, { error: 'enabled must be 1 or 0' });
-        return json(res, 200, deps.setThemes(v === '1'));
+        const pin = url.searchParams.get('pin');
+        if (v === null && pin === null) return json(res, 400, { error: 'give enabled=1|0 and/or pin=<theme>|auto' });
+        if (v !== null && v !== '1' && v !== '0') return json(res, 400, { error: 'enabled must be 1 or 0' });
+        if (pin !== null && pin !== 'auto' && !Object.hasOwn(THEMES, pin)) {
+          return json(res, 400, { error: `unknown theme ${pin} (themes: ${Object.keys(THEMES).join(', ')}, or auto)` });
+        }
+        return json(
+          res,
+          200,
+          deps.setThemes({
+            ...(v !== null && { enabled: v === '1' }),
+            ...(pin !== null && { pin: pin === 'auto' ? null : pin }),
+          }),
+        );
       }
       if (req.method === 'POST' && url.pathname === '/update-check') return json(res, 200, await deps.checkUpdates());
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {

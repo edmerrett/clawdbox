@@ -39,7 +39,7 @@ struct DaemonState: Decodable {
         let enabled: Bool
         /// The theme on the panel while enabled, e.g. "christmas"; nil while off.
         let theme: String?
-        /// The theme that Enable Themes turns on, e.g. "Christmas".
+        /// The theme in season, or else the next one in the calendar, e.g. "Christmas".
         let label: String?
     }
     let current: String
@@ -848,7 +848,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let wanted = themesWanted, themes?.enabled == wanted || themes == nil { themesWanted = nil }
         themesRow.isOn = themesWanted ?? (themes?.enabled == true)
         themesRow.isEnabled = themes != nil
-        themesRow.toolTip = "Seasonal art (\(themes?.label ?? "Christmas")) in place of the standard idle view"
+        themesRow.toolTip = "Seasonal art, picked by date, in place of the standard idle view (\(themes?.label ?? "Christmas"))"
     }
 
     // MARK: actions

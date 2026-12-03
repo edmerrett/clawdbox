@@ -14,7 +14,9 @@ import { DEFAULT_SCHEDULER, Scheduler } from './scheduler.js';
 import { startServers } from './server.js';
 import { UpdateChecker } from './update-check.js';
 import { readFileSync } from 'node:fs';
-import { activeTheme, withTheme } from '../anim/themes.js';
+import { Theme, withTheme } from '../anim/themes.js';
+import { defaultCalendarPath } from '../anim/calendar.js';
+import { ThemePicker } from './theme-picker.js';
 import { defaultSettingsPath, loadSettings, saveSettings } from './settings.js';
 
 export interface DaemonConfig {
@@ -49,6 +51,8 @@ export interface DaemonConfig {
   sessionTtlMs: number;
   /** Where runtime settings (themes on/off) are kept (default ~/Library/Application Support/clawdbox/settings.json). */
   settingsPath?: string;
+  /** The user's theme calendar, if any (default themes.json beside settings.json). */
+  calendarPath?: string;
   /** Check origin/main for updates (every 6 h) and report it in /state. */
   updateCheck: boolean;
   verbose: boolean;
@@ -115,10 +119,14 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   }
   const settingsPath = cfg.settingsPath ?? defaultSettingsPath();
   const settings = loadSettings(settingsPath);
-  /** What the panel plays: the base set, with the active theme laid over it while themes are on. */
-  const themed = () => withTheme(base, settings.themes ? activeTheme() : null);
-  let anims = themed();
-  if (settings.themes) log(`themes on: ${activeTheme().label}`);
+  const picker = new ThemePicker(cfg.calendarPath ?? defaultCalendarPath(), log);
+  /** The theme the panel's set was drawn with (null: none). */
+  let theme: Theme | null = picker.pick(new Date(), settings);
+  /** What the panel plays: the base set, with the theme in season laid over it while themes are on. */
+  let anims = withTheme(base, theme);
+  const describe = () =>
+    !settings.themes ? 'off' : theme ? `on: ${theme.label}${settings.pin ? ' (pinned)' : ''}` : 'on: none in season today';
+  if (settings.themes) log(`themes ${describe()}`);
   const loops = () => Object.fromEntries(Object.entries(anims).map(([k, a]) => [k, loopMs(a)])) as Record<State, number>;
 
   const panelDown = downtimeTracker();
@@ -163,25 +171,39 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   });
   /** Push the current state again (its art changed) at the next tick. */
   let reshow = false;
-  const themesInfo = () => ({ enabled: settings.themes, theme: settings.themes ? activeTheme().name : null, label: activeTheme().label });
-  const setThemes = (enabled: boolean) => {
-    if (enabled !== settings.themes) {
-      settings.themes = enabled;
+  const themesInfo = () => picker.info(new Date(), settings);
+  /** Swap the panel's set if the theme due now (switch, pin, date, calendar file) is not the one it has. */
+  const retheme = () => {
+    const due = picker.pick(new Date(), settings);
+    if (due === theme) return;
+    theme = due;
+    const before = anims;
+    anims = withTheme(base, theme);
+    device.prepare(anims);
+    sched.setLoopMs(loops());
+    // only the state on the panel matters; the rest are picked up when they are next shown
+    if (anims[sched.current] !== before[sched.current]) reshow = true;
+    log(`themes ${describe()}`);
+  };
+  const setThemes = (change: { enabled?: boolean; pin?: string | null }) => {
+    const next = {
+      themes: change.enabled ?? settings.themes,
+      pin: change.pin === undefined ? settings.pin : change.pin,
+    };
+    if (next.themes !== settings.themes || next.pin !== settings.pin) {
+      Object.assign(settings, next);
       try {
         saveSettings(settingsPath, settings);
       } catch (e) {
         log(`could not save settings to ${settingsPath}: ${(e as Error).message}`);
       }
-      const before = anims;
-      anims = themed();
-      device.prepare(anims);
-      sched.setLoopMs(loops());
-      // only the state on the panel matters; the rest are picked up when they are next shown
-      if (anims[sched.current] !== before[sched.current]) reshow = true;
-      log(`themes ${enabled ? `on: ${activeTheme().label}` : 'off'}`);
     }
+    retheme();
     return themesInfo();
   };
+  /** The clock (and the calendar file) are looked at this often, so a new day's theme arrives on its own. */
+  const themeClock = setInterval(retheme, 60_000);
+  themeClock.unref();
 
   let forced: State | null = null;
   let forcedAt = 0;
@@ -322,6 +344,7 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
     stopping = true;
     log('shutting down');
     clearInterval(tick);
+    clearInterval(themeClock);
     updates.stop();
     device.close();
     servers.close();
