@@ -76,7 +76,7 @@ A little Clawd sits in the menu bar with the current state beside it:
 Click it and the menu opens on a small **digital Divoom**: the same 16×16 sprites, playing whatever the real panel
 shows, live. Below it are the connection, transport, sessions and version, then **Check for Updates…**,
 **Open Previewer** (the same view in a browser at <http://127.0.0.1:7676>), **Force State** (hold any of the
-thirteen until you release it), the **Enable Themes** switch, **Restart Daemon**, **Show Logs** and, when a release
+thirteen until you release it), the **Enable Themes** switch and **Choose Themes**, **Restart Daemon**, **Show Logs** and, when a release
 is out, **Install Update…**.
 
 <br clear="right">
@@ -85,14 +85,62 @@ is out, **Install Update…**.
 
 <img src="docs/sprites/christmas.gif" alt="Clawd in a Santa hat beside a twinkling Christmas tree, snow falling" width="128" align="right">
 
-Flip the **Enable Themes** switch in the menu and seasonal art takes over the idle view: for now, Clawd in a Santa
-hat beside a Christmas tree with twinkling fairy lights, a star and a present, while snow falls. The panel, the menu's
-digital Divoom and the previewer change at once; every other state is unchanged, and so is when Clawd switches.
-Switch it off for the standard idle. The choice is remembered across restarts and updates, and
-`clawdbox themes on` / `clawdbox themes off` does the same from Terminal. (The Claude Code mod below always shows the
-standard idle.)
+Flip the **Enable Themes** switch in the menu and seasonal art takes over the idle view, picked by the date on your
+Mac's clock. The panel, the menu's digital Divoom and the previewer change at once; every other state is unchanged, and
+so is when Clawd switches. Out of season (or with the switch off) you get the standard idle. The choice is remembered
+across restarts and updates, and `clawdbox themes on` / `clawdbox themes off` does the same from Terminal. (The Claude
+Code mod below always shows the standard idle.)
 
 <br clear="right">
+
+<img src="docs/sprites/themes/all-themes.gif" alt="All twelve seasonal idle views side by side, from Christmas and the New Year rocket to the birthday cake" width="100%">
+
+| Theme | When | Clawd… |
+| --- | --- | --- |
+| Happy New Year | 31 Dec – 1 Jan | trots on, lights a rocket and vanishes as it bursts into a big HNY |
+| Chinese New Year | the Eve and first week | under red lanterns while a string of firecrackers bangs, wincing at each |
+| Valentine's Day | 14 Feb | blushes as a heart grows, beats and bursts into little hearts |
+| Holi | bonfire night to the day after | covered in colour as clouds of powder burst on him, then shakes it off |
+| Easter | Good Friday – Easter Monday | in bunny ears as an egg rocks, cracks and hatches a chick |
+| Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
+| Eid | Eid al-Fitr and Eid al-Adha | jumping for joy under bunting, confetti falling |
+| Halloween | 25 – 31 Oct | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
+| Diwali | Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
+| Hanukkah | the eight nights | under a menorah lit candle by candle, a dreidel spinning |
+| Christmas | 1 – 26 Dec | in a Santa hat beside a twinkling tree, snow falling |
+| Birthday | the day you set | blows out the candles on his cake, and confetti bursts |
+
+Dates that move are worked out, so the calendar stays right with no updates: Easter by the computus, Ramadan and Eid
+from the Umm al-Qura calendar, Hanukkah from the Hebrew calendar, and Chinese New Year, Diwali and Holi from the moon
+and the Sun (tested against the published dates). Days run midnight to midnight, local time, and the daemon checks the
+clock every minute. `clawdbox themes calendar [year]` lists them.
+
+**Pick the ones you celebrate.** **Choose Themes**, under the switch, lists every theme with its next dates. Religious
+and cultural festivals (Easter, Holi, Diwali, Hanukkah, Chinese New Year, Ramadan, Eid) start unticked; the rest start
+ticked. An unticked theme is passed over, so an overlapping one (or the standard idle) shows instead. **Set
+Birthday…** asks for your birthday (only the day and month are kept); on the day it beats any festival. From Terminal:
+`clawdbox themes list`, `enable diwali`, `disable halloween`, `birthday 05-14`.
+
+**Your own dates, no update needed.** A `themes.json` beside the settings file
+(`~/Library/Application Support/clawdbox/themes.json`) replaces the built-in calendar
+([`src/anim/calendar.ts`](src/anim/calendar.ts)); edits apply within a minute. The first entry that matches wins:
+
+```json
+{
+  "calendar": [
+    { "theme": "christmas", "from": "12-10", "to": "12-26" },
+    { "theme": "valentines", "on": "02-14" },
+    { "theme": "eid", "from": "2027-03-10", "to": "2027-03-12" },
+    { "theme": "easter", "easter": [-2, 1] },
+    { "theme": "ramadan", "hijri": { "month": 9 } }
+  ]
+}
+```
+
+`from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, say if your community sights the moon a
+day apart). `easter`, `chineseNewYear`, `diwali`, `holi` and `hanukkah` take days either side of the festival, and
+`hijri` an Islamic month with optional `from`/`to` days. A bad entry is skipped and logged. To preview a theme out of
+season, `clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
 
 ## In Claude Code
 
@@ -157,7 +205,8 @@ original Evo over Bluetooth Classic. Clawdbox.app owns the Bluetooth permission 
 
 Every sprite is a few lines of ASCII in [`src/anim/clawd.ts`](src/anim/clawd.ts). Or draw your own in Aseprite or
 Piskel and run `clawdbox build-anims`; any state you don't draw falls back to the built-in one. Themes live in
-[`src/anim/themes.ts`](src/anim/themes.ts): a theme redraws any states it likes and Enable Themes lays it over the rest.
+[`src/anim/themes.ts`](src/anim/themes.ts): a theme redraws any states it likes and Enable Themes lays it over the rest;
+add it to the calendar in [`src/anim/calendar.ts`](src/anim/calendar.ts) (or your `themes.json`).
 [Art guide and LED rules →](art/README.md)
 
 ## Security

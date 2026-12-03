@@ -38,6 +38,10 @@ import { Device } from './daemon/device.js';
 import { BleDisplay, BleMode, resolvePython } from './daemon/ble-display.js';
 import { Display } from './daemon/display.js';
 import { loadAnimSet } from './anim/load.js';
+import { THEMES, skippedThemes } from './anim/themes.js';
+import { defaultCalendarPath } from './anim/calendar.js';
+import { ThemePicker } from './daemon/theme-picker.js';
+import { defaultSettingsPath, isMonthDay, loadSettings } from './daemon/settings.js';
 
 const PORT = DEFAULT_CONFIG.port;
 const UPDATE_HOURS = UPDATE_INTERVAL_MS / 3_600_000;
@@ -73,8 +77,13 @@ Usage:
   clawdbox show <state> [--hold] [--port ${PORT}]       tell a running daemon to show a state until the next hook
                                                      event (--hold: until \`clawdbox release\`)
   clawdbox release [--port ${PORT}]                     drop a forced state; the panel follows the hooks again
-  clawdbox themes on|off [--port ${PORT}]               seasonal art (Christmas) in place of the standard idle view;
-                                                     remembered across restarts (also in the menu bar: Enable Themes)
+  clawdbox themes on|off [--port ${PORT}]               seasonal art in place of the standard idle view, picked by
+                                                     date; remembered across restarts (menu bar: Enable Themes)
+  clawdbox themes list                               every theme, whether you want it, and its next dates
+  clawdbox themes enable|disable <theme>             choose which themes show (e.g. enable diwali); remembered
+  clawdbox themes birthday MM-DD | none              Clawd celebrates your birthday with a cake (the year is not kept)
+  clawdbox themes pin <theme> | auto                 preview one theme whatever the date; auto follows the calendar
+  clawdbox themes calendar [YEAR]                    list when each theme shows (built-in dates, or your themes.json)
 
 States: ${STATES.join(', ')}
 `;
@@ -515,6 +524,45 @@ async function postDaemon(cfg: DaemonConfig, path: string): Promise<void> {
   }
 }
 
+/** Print when each theme shows in a year, from the same calendar the daemon uses. */
+function cmdThemeCalendar(yearArg: string | undefined): void {
+  if (yearArg !== undefined && !/^\d{4}$/.test(yearArg)) throw new UsageError('themes calendar takes a year, e.g. 2027');
+  const year = yearArg ? parseInt(yearArg, 10) : new Date().getFullYear();
+  if (!Number.isInteger(year) || year < 1970 || year > 2200) throw new UsageError('themes calendar takes a year, e.g. 2027');
+  const picker = new ThemePicker(defaultCalendarPath(), (m) => console.error(m));
+  const settings = loadSettings(defaultSettingsPath());
+  const skip = skippedThemes(settings.choices);
+  const spans = picker.year(year, skip, settings.birthday);
+  const info = picker.info(new Date(), { themes: true, pin: null, skip, birthday: settings.birthday });
+  console.log(
+    `Theme calendar for ${year} (${info.calendar === 'built-in' ? `built-in; override with ${defaultCalendarPath()}` : info.calendar}):`,
+  );
+  for (const s of spans) console.log(`  ${s.label.padEnd(16)} ${span(s.from, s.to)}`);
+  if (!spans.length) console.log('  (nothing)');
+  if (skip.length) console.log(`Not shown: ${skip.map((n) => THEMES[n]?.label ?? n).join(', ')} (clawdbox themes enable <theme>)`);
+}
+
+const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const span = (from: string, to: string) => (from === to ? dayLabel(from) : `${dayLabel(from)} - ${dayLabel(to)}`);
+
+/** Every theme, ticked if wanted, with its next dates (what the menu bar's Choose Themes shows). */
+function cmdThemeList(): void {
+  const settings = loadSettings(defaultSettingsPath());
+  const info = new ThemePicker(defaultCalendarPath(), (m) => console.error(m)).info(new Date(), {
+    themes: settings.themes,
+    pin: settings.pin,
+    skip: skippedThemes(settings.choices),
+    birthday: settings.birthday,
+  });
+  console.log(`Themes are ${settings.themes ? 'on' : 'off'}${info.theme ? `, showing ${THEMES[info.theme].label}` : ''}:`);
+  const row = (t: (typeof info.list)[0]) =>
+    console.log(
+      `  [${t.on ? 'x' : ' '}] ${t.name.padEnd(15)} ${t.label.padEnd(17)} ${t.from && t.to ? span(t.from, t.to) : t.name === 'birthday' ? '(no date set: clawdbox themes birthday MM-DD)' : '(not in the next year)'}`,
+    );
+  info.list.forEach(row);
+  console.log('clawdbox themes enable <theme> / disable <theme> to choose');
+}
+
 async function cmdShow(cfg: DaemonConfig, state: string | undefined, hold: boolean): Promise<void> {
   if (!state || !isState(state)) throw new UsageError(`show needs a state: ${STATES.join(', ')}`);
   await postDaemon(cfg, `/show/${state}${hold ? '?hold=1' : ''}`);
@@ -564,9 +612,27 @@ async function main(argv: string[]): Promise<void> {
     case 'release':
       return postDaemon(cfg, '/release');
     case 'themes': {
-      const on = positionals[1];
-      if (on !== 'on' && on !== 'off') throw new UsageError('themes needs on or off');
-      return postDaemon(cfg, `/themes?enabled=${on === 'on' ? 1 : 0}`);
+      const sub = positionals[1];
+      if (sub === 'on' || sub === 'off') return postDaemon(cfg, `/themes?enabled=${sub === 'on' ? 1 : 0}`);
+      if (sub === 'auto') return postDaemon(cfg, '/themes?pin=auto');
+      if (sub === 'pin') {
+        const name = positionals[2];
+        if (!name || !Object.hasOwn(THEMES, name)) throw new UsageError(`themes pin needs one of: ${Object.keys(THEMES).join(', ')}`);
+        return postDaemon(cfg, `/themes?enabled=1&pin=${name}`);
+      }
+      if (sub === 'enable' || sub === 'disable') {
+        const name = positionals[2];
+        if (!name || !Object.hasOwn(THEMES, name)) throw new UsageError(`themes ${sub} needs one of: ${Object.keys(THEMES).join(', ')}`);
+        return postDaemon(cfg, `/themes?theme=${name}&on=${sub === 'enable' ? 1 : 0}`);
+      }
+      if (sub === 'list') return cmdThemeList();
+      if (sub === 'birthday') {
+        const day = positionals[2];
+        if (day !== 'none' && !isMonthDay(day)) throw new UsageError('themes birthday needs MM-DD (e.g. 05-14) or none');
+        return postDaemon(cfg, `/themes?birthday=${day}`);
+      }
+      if (sub === 'calendar') return cmdThemeCalendar(positionals[2]);
+      throw new UsageError('themes needs on, off, list, enable <theme>, disable <theme>, birthday MM-DD, pin <theme>, auto or calendar');
     }
     default:
       throw new UsageError(`unknown command "${cmd}" (try --help)`);
