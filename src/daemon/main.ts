@@ -132,7 +132,11 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   /** What the panel plays: the base set, with the theme in season laid over it while themes are on. */
   let anims = withTheme(base, theme);
   const describe = () =>
-    !settings.themes ? 'off' : theme ? `on: ${theme.label}${settings.pin ? ' (pinned)' : ''}` : 'on: none in season today';
+    !settings.themes
+      ? 'off'
+      : theme
+        ? `on: ${theme.label}${settings.pin && theme.name === settings.pin ? ' (pinned)' : ''}`
+        : 'on: none in season today';
   if (settings.themes) log(`themes ${describe()}`);
   const loops = () => Object.fromEntries(Object.entries(anims).map(([k, a]) => [k, loopMs(a)])) as Record<State, number>;
 

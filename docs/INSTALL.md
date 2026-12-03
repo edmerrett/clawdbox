@@ -47,10 +47,8 @@ Click it and the menu opens on a small digital Divoom playing whatever the panel
 the connection, transport, sessions and installed version, then Check for Updates…, Open Previewer, Force State,
 Enable Themes, Restart Daemon, Show Logs and, when a newer release exists, Install Update…. A state picked under Force State is held
 (ticked) whatever the hooks say, until you pick Release or the same state again. The Enable Themes switch swaps the standard idle view for
-seasonal art picked by the date (Christmas, New Year, Valentine's, Easter, Ramadan, Eid, Halloween); the daemon
-remembers it across restarts and updates (`clawdbox themes on|off` does the same from Terminal, and
-`clawdbox themes calendar` lists the dates). Choose Themes, under it, ticks the themes you want (religious and
-cultural festivals start unticked); unticked ones are skipped (`clawdbox themes list|enable|disable`). Quit stops the daemon too, until the
+seasonal art picked by the date, and Choose Themes picks which (see the README's Themes); the daemon remembers both
+across restarts and updates. Quit stops the daemon too, until the
 next login.
 
 `~/Applications/Clawdbox.app/Contents/MacOS/Clawdbox --check` prints what the menu bar would show. Without the Xcode

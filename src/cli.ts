@@ -77,9 +77,8 @@ Usage:
   clawdbox show <state> [--hold] [--port ${PORT}]       tell a running daemon to show a state until the next hook
                                                      event (--hold: until \`clawdbox release\`)
   clawdbox release [--port ${PORT}]                     drop a forced state; the panel follows the hooks again
-  clawdbox themes on|off [--port ${PORT}]               seasonal art in place of the standard idle view, picked by date
-                                                     (Christmas, New Year, Valentine's, Easter, Ramadan, Eid,
-                                                     Halloween, Diwali, Holi, Hanukkah, Chinese New Year); remembered across restarts (menu bar: Enable Themes)
+  clawdbox themes on|off [--port ${PORT}]               seasonal art in place of the standard idle view, picked by
+                                                     date; remembered across restarts (menu bar: Enable Themes)
   clawdbox themes list                               every theme, whether you want it, and its next dates
   clawdbox themes enable|disable <theme>             choose which themes show (e.g. enable diwali); remembered
   clawdbox themes birthday MM-DD | none              Clawd celebrates your birthday with a cake (the year is not kept)
@@ -527,6 +526,7 @@ async function postDaemon(cfg: DaemonConfig, path: string): Promise<void> {
 
 /** Print when each theme shows in a year, from the same calendar the daemon uses. */
 function cmdThemeCalendar(yearArg: string | undefined): void {
+  if (yearArg !== undefined && !/^\d{4}$/.test(yearArg)) throw new UsageError('themes calendar takes a year, e.g. 2027');
   const year = yearArg ? parseInt(yearArg, 10) : new Date().getFullYear();
   if (!Number.isInteger(year) || year < 1970 || year > 2200) throw new UsageError('themes calendar takes a year, e.g. 2027');
   const picker = new ThemePicker(defaultCalendarPath(), (m) => console.error(m));
@@ -548,7 +548,7 @@ const span = (from: string, to: string) => (from === to ? dayLabel(from) : `${da
 /** Every theme, ticked if wanted, with its next dates (what the menu bar's Choose Themes shows). */
 function cmdThemeList(): void {
   const settings = loadSettings(defaultSettingsPath());
-  const info = new ThemePicker(defaultCalendarPath()).info(new Date(), {
+  const info = new ThemePicker(defaultCalendarPath(), (m) => console.error(m)).info(new Date(), {
     themes: settings.themes,
     pin: settings.pin,
     skip: skippedThemes(settings.choices),

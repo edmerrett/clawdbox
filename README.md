@@ -76,7 +76,7 @@ A little Clawd sits in the menu bar with the current state beside it:
 Click it and the menu opens on a small **digital Divoom**: the same 16×16 sprites, playing whatever the real panel
 shows, live. Below it are the connection, transport, sessions and version, then **Check for Updates…**,
 **Open Previewer** (the same view in a browser at <http://127.0.0.1:7676>), **Force State** (hold any of the
-thirteen until you release it), the **Enable Themes** switch, **Restart Daemon**, **Show Logs** and, when a release
+thirteen until you release it), the **Enable Themes** switch and **Choose Themes**, **Restart Daemon**, **Show Logs** and, when a release
 is out, **Install Update…**.
 
 <br clear="right">
@@ -93,65 +93,54 @@ Code mod below always shows the standard idle.)
 
 <br clear="right">
 
-<img src="docs/sprites/themes/all-themes.gif" alt="The seasonal idle views: Christmas, Clawd lighting a New Year rocket that bursts into HNY, Valentine's hearts, an Easter egg hatching, a Diwali diya and sparkler, Chinese New Year lanterns and firecrackers, a Ramadan lantern, Eid bunting and a Halloween jack-o'-lantern" width="100%">
+<img src="docs/sprites/themes/all-themes.gif" alt="All twelve seasonal idle views side by side, from Christmas and the New Year rocket to the birthday cake" width="100%">
 
-| Theme | When (built-in) | Clawd… |
+| Theme | When | Clawd… |
 | --- | --- | --- |
-| Christmas | 1 - 26 December | in a Santa hat beside a twinkling tree, snow falling |
-| Happy New Year | 31 December - 1 January | trots on in a party hat and lights a rocket; as it bursts he vanishes and a big HNY shimmers |
-| Valentine's Day | 14 February | blushes; a heart pops out of him, grows, beats twice and bursts into hearts that float away |
-| Easter | Good Friday - Easter Monday | in bunny ears; a painted egg rocks, cracks, its top flies off and a chick pops out to cheep |
-| Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
-| Holi | the bonfire night, the day of colours and the day after | covered in colour as clouds of powder burst on him, then shakes it off |
-| Hanukkah | the eight nights, from the eve of 25 Kislev | under a menorah whose candles are lit one by one, a dreidel spinning |
-| Birthday | the day you set | in a party hat by a cake under bunting; blows out the candles, and confetti bursts |
-| Chinese New Year | New Year's Eve and the first week | under swaying red lanterns; a string of firecrackers bangs one by one and he winces at each |
+| Happy New Year | 31 Dec – 1 Jan | trots on, lights a rocket and vanishes as it bursts into a big HNY |
+| Chinese New Year | the Eve and first week | under red lanterns while a string of firecrackers bangs, wincing at each |
+| Valentine's Day | 14 Feb | blushes as a heart grows, beats and bursts into little hearts |
+| Holi | bonfire night to the day after | covered in colour as clouds of powder burst on him, then shakes it off |
+| Easter | Good Friday – Easter Monday | in bunny ears as an egg rocks, cracks and hatches a chick |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
-| Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | jumping for joy under swinging bunting and a crescent and star, confetti falling |
-| Halloween | 25 - 31 October | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
+| Eid | Eid al-Fitr and Eid al-Adha | jumping for joy under bunting, confetti falling |
+| Halloween | 25 – 31 Oct | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
+| Diwali | Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
+| Hanukkah | the eight nights | under a menorah lit candle by candle, a dreidel spinning |
+| Christmas | 1 – 26 Dec | in a Santa hat beside a twinkling tree, snow falling |
+| Birthday | the day you set | blows out the candles on his cake, and confetti bursts |
 
-The dates that move are worked out, not listed, so the calendar is right every year without an update: Easter by the
-Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node, Chinese New Year, Diwali and
-Holi from the moon and the Sun, Hanukkah from the Hebrew calendar built into Node (new moons to the minute, by Meeus's *Astronomical Algorithms*; tested against the published
-dates). Every day runs midnight to
-midnight, local time, and the daemon checks the clock every minute, so a theme arrives on its first day by itself.
-`clawdbox themes calendar [year]` lists the dates.
+Dates that move are worked out, so the calendar stays right with no updates: Easter by the computus, Ramadan and Eid
+from the Umm al-Qura calendar, Hanukkah from the Hebrew calendar, and Chinese New Year, Diwali and Holi from the moon
+and the Sun (tested against the published dates). Days run midnight to midnight, local time, and the daemon checks the
+clock every minute. `clawdbox themes calendar [year]` lists them.
 
-**Pick the ones you celebrate.** Not everyone marks every one of these, so under the switch, **Choose Themes** lists
-each theme with its next dates. Christmas, New Year, Valentine's Day, Halloween and your birthday start ticked; the
-religious and cultural festivals (Easter, Diwali, Holi, Hanukkah, Chinese New Year, Ramadan and Eid) start unticked, so
-tick the ones you keep. **Set Birthday…** at the bottom asks for your birthday (only the day and month are kept;
-`clawdbox themes birthday 05-14` from Terminal); on the day, it beats any festival.
-(`clawdbox themes list`, `clawdbox themes enable diwali` and `disable halloween` do the same from Terminal.) An
-unticked theme is simply passed over: if another one overlaps it, that one shows, otherwise the standard idle does.
-Only what you tick or untick is remembered, so a theme added in a later release starts the right way by itself.
+**Pick the ones you celebrate.** **Choose Themes**, under the switch, lists every theme with its next dates. Religious
+and cultural festivals (Easter, Holi, Diwali, Hanukkah, Chinese New Year, Ramadan, Eid) start unticked; the rest start
+ticked. An unticked theme is passed over, so an overlapping one (or the standard idle) shows instead. **Set
+Birthday…** asks for your birthday (only the day and month are kept); on the day it beats any festival. From Terminal:
+`clawdbox themes list`, `enable diwali`, `disable halloween`, `birthday 05-14`.
 
-**Your own dates, no update needed.** Put a `themes.json` beside the settings file
-(`~/Library/Application Support/clawdbox/themes.json`) and it replaces the built-in calendar; the daemon picks up every
-edit within a minute. The first entry that matches a day wins:
+**Your own dates, no update needed.** A `themes.json` beside the settings file
+(`~/Library/Application Support/clawdbox/themes.json`) replaces the built-in calendar
+([`src/anim/calendar.ts`](src/anim/calendar.ts)); edits apply within a minute. The first entry that matches wins:
 
 ```json
 {
   "calendar": [
-    { "theme": "newyear", "from": "12-31", "to": "01-01" },
-    { "theme": "christmas", "from": "12-01", "to": "12-26" },
+    { "theme": "christmas", "from": "12-10", "to": "12-26" },
     { "theme": "valentines", "on": "02-14" },
+    { "theme": "eid", "from": "2027-03-10", "to": "2027-03-12" },
     { "theme": "easter", "easter": [-2, 1] },
-    { "theme": "diwali", "diwali": [-2, 2] },
-    { "theme": "chinesenewyear", "chineseNewYear": [-1, 6] },
-    { "theme": "holi", "holi": [-1, 1] },
-    { "theme": "hanukkah", "hanukkah": [-1, 7] },
-    { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
-    { "theme": "ramadan", "hijri": { "month": 9 } },
-    { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }
+    { "theme": "ramadan", "hijri": { "month": 9 } }
   ]
 }
 ```
 
-`from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, handy if your community sights the moon a
-day apart from Umm al-Qura); `easter`, `diwali`, `chineseNewYear`, `holi` and `hanukkah` are days from Easter Sunday, Diwali (Lakshmi Puja), the Lunar New Year's first day, Holi's day of colours and 25 Kislev; `hijri` is an Islamic month with optional days. An
-entry that is not understood is skipped and logged, never the whole file. To see a theme out of season,
-`clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
+`from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, say if your community sights the moon a
+day apart). `easter`, `chineseNewYear`, `diwali`, `holi` and `hanukkah` take days either side of the festival, and
+`hijri` an Islamic month with optional `from`/`to` days. A bad entry is skipped and logged. To preview a theme out of
+season, `clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
 
 ## In Claude Code
 

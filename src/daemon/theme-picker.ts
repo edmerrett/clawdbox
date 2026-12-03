@@ -128,7 +128,8 @@ export class ThemePicker {
     return {
       enabled: c.themes,
       theme: theme?.name ?? null,
-      label: (theme ?? inSeason)?.label ?? next?.label ?? THEMES.christmas.label,
+      // what Enable Themes would show: the theme now, else the next one wanted, else a plain word
+      label: (theme ?? inSeason)?.label ?? next?.label ?? 'Seasonal',
       pinned: c.themes && c.pin && Object.hasOwn(THEMES, c.pin) ? c.pin : null,
       next,
       list: Object.values(THEMES).map((t) => ({

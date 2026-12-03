@@ -169,7 +169,13 @@ const validMD = (m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= 31
 export function ruleMatches(rule: CalendarRule, t: Date): boolean {
   const y = t.getFullYear();
   const today = localDayNo(t);
-  if ('on' in rule) return ruleMatches({ theme: rule.theme, from: rule.on, to: rule.on }, t);
+  if ('on' in rule) {
+    // a 29 February (a leap-day birthday, say) is kept on the 28th in other years
+    const y = t.getFullYear();
+    const leap = new Date(y, 1, 29).getMonth() === 1;
+    if (rule.on === '02-29' && !leap && t.getMonth() === 1 && t.getDate() === 28) return true;
+    return ruleMatches({ theme: rule.theme, from: rule.on, to: rule.on }, t);
+  }
   if ('from' in rule) {
     const fy = YMD.exec(rule.from);
     const ty = YMD.exec(rule.to);
@@ -250,6 +256,7 @@ export function parseCalendar(raw: unknown, known: readonly string[]): { rules: 
     } else if ('from' in o || 'to' in o) {
       if (!dateOk(o.from) || !dateOk(o.to)) return bad('"from" and "to" must be "MM-DD" or "YYYY-MM-DD"');
       if (YMD.test(o.from) !== YMD.test(o.to)) return bad('"from" and "to" must both have a year, or neither');
+      if (YMD.test(o.from) && o.from > o.to) return bad('"to" is before "from"');
       rules.push({ theme, from: o.from, to: o.to });
     } else if (ANCHORS.some((a) => a in o)) {
       const anchor = ANCHORS.find((a) => a in o)!;
@@ -265,6 +272,7 @@ export function parseCalendar(raw: unknown, known: readonly string[]): { rules: 
         return bad('"hijri" needs a month 1-12, e.g. {"month": 9}');
       }
       if (!day(h.from) || !day(h.to)) return bad('"hijri" from/to must be days 1-30');
+      if (((h.from as number | undefined) ?? 1) > ((h.to as number | undefined) ?? 30)) return bad('"hijri" to is before from');
       rules.push({
         theme,
         hijri: {

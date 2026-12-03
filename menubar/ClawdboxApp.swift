@@ -958,6 +958,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var url = URLComponents(url: daemonBase.appendingPathComponent("themes"), resolvingAgainstBaseURL: false)!
         url.queryItems = [URLQueryItem(name: "theme", value: name), URLQueryItem(name: "on", value: want ? "1" : "0")]
         post(url.url!)
+        // rebuild from what the daemon reports next, so a request that fails puts the tick back
+        chooseThemesShown = []
     }
 
     /// Ask for the user's birthday (the year is ignored) and tell the daemon; Remove forgets it.
@@ -991,10 +993,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         post(url.url!)
     }
 
-    /// "MM-DD" as a date this year, for the picker.
+    /// "MM-DD" as a date for the picker, in a leap year so that 29 February stays 29 February.
     private func birthdayDate(_ md: String?) -> Date? {
         guard let parts = md?.split(separator: "-").compactMap({ Int($0) }), parts.count == 2 else { return nil }
-        var c = Calendar.current.dateComponents([.year], from: Date())
+        var c = DateComponents()
+        c.year = 2024
         c.month = parts[0]
         c.day = parts[1]
         return Calendar.current.date(from: c)

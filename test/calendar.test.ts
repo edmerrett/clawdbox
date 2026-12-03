@@ -337,3 +337,27 @@ test('birthday: shows on the day set (beating any festival), nowhere without a d
   assert.equal(p.info(day('2026-12-03'), c(null)).list.find((t) => t.name === 'birthday')?.from, undefined, 'no date, no dates');
   assert.ok(p.year(2027, [], '05-14').some((s) => s.theme === 'birthday' && s.from === '2027-05-14'));
 });
+
+test('review fixes: a 29 February birthday every year; backwards ranges are reported; no theme falls back to a plain label', () => {
+  const p = new ThemePicker(join(tmpdir(), 'clawdbox-no-such-dir', 'themes.json'));
+  const c = (birthday: string | null, skip: string[] = []) => ({ themes: true, pin: null, skip, birthday });
+  const others = Object.keys(THEMES).filter((n) => n !== 'birthday'); // (Eid al-Fitr 2028 is 26-28 Feb)
+  assert.equal(p.pick(day('2027-02-28'), c('02-29', others))?.name, 'birthday', 'kept on the 28th in other years');
+  assert.equal(p.pick(day('2028-02-28'), c('02-29', others))?.name ?? null, null, 'but not in a leap year');
+  assert.equal(p.pick(day('2028-02-29'), c('02-29', others))?.name, 'birthday');
+  assert.equal(p.info(day('2026-12-03'), c('02-29')).list.find((t) => t.name === 'birthday')?.from, '2027-02-28');
+  const { rules, errors } = parseCalendar(
+    {
+      calendar: [
+        { theme: 'eid', hijri: { month: 10, from: 3, to: 1 } },
+        { theme: 'halloween', from: '2027-10-31', to: '2027-10-01' },
+        { theme: 'halloween', from: '10-31', to: '10-01' },
+      ],
+    },
+    known,
+  );
+  assert.equal(errors.length, 2, errors.join('; '));
+  assert.deepEqual(rules, [{ theme: 'halloween', from: '10-31', to: '10-01' }], 'an every-year range may wrap over New Year');
+  const all = Object.keys(THEMES);
+  assert.equal(p.info(day('2026-07-03'), c(null, all)).label, 'Seasonal', 'not a theme that will never show');
+});
