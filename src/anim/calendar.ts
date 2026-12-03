@@ -3,7 +3,7 @@
  *
  * Dates that move every year are worked out, not listed: Easter by the Gregorian computus,
  * Ramadan and Eid from the Islamic (Umm al-Qura) calendar built into Node's Intl, Chinese New
- * Year and Diwali from the moon and the Sun (astro.ts). So the default calendar below is right
+ * Year, Diwali and Holi from the moon and the Sun (astro.ts), Hanukkah from the Hebrew calendar. So the default calendar below is right
  * for any year without a code change.
  *
  * To change the dates without an update, put a `themes.json` next to settings.json
@@ -15,6 +15,9 @@
  *       { "theme": "easter", "easter": [-2, 1] },                     // Good Friday to Easter Monday
  *       { "theme": "chinesenewyear", "chineseNewYear": [-1, 6] },     // days from its first day
  *       { "theme": "diwali", "diwali": [-2, 2] },                     // days from Lakshmi Puja
+ *       { "theme": "holi", "holi": [-1, 1] },                         // days from the day of colours
+ *       { "theme": "hanukkah", "hanukkah": [-1, 7] },                 // days from 25 Kislev
+ *       { "theme": "birthday", "on": "05-14" },                       // or: clawdbox themes birthday 05-14
  *       { "theme": "ramadan", "hijri": { "month": 9 } },              // the whole Islamic month
  *       { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
  *       { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }  // one year only
@@ -25,10 +28,10 @@
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { diwali, lunarNewYear } from './astro.js';
+import { diwali, holi, lunarNewYear } from './astro.js';
 
 /** Festivals that fall on a worked-out day each year; a rule names one and a span of days around it. */
-export type Anchor = 'easter' | 'chineseNewYear' | 'diwali';
+export type Anchor = 'easter' | 'chineseNewYear' | 'diwali' | 'holi' | 'hanukkah';
 
 export type CalendarRule = { theme: string } & (
   | { from: string; to: string }
@@ -36,15 +39,19 @@ export type CalendarRule = { theme: string } & (
   | { easter: [number, number] }
   | { chineseNewYear: [number, number] }
   | { diwali: [number, number] }
+  | { holi: [number, number] }
+  | { hanukkah: [number, number] }
   | { hijri: { month: number; from?: number; to?: number } }
 );
 
 /** Every year, with no updates. Short events first: the first match wins. */
 export const DEFAULT_CALENDAR: CalendarRule[] = [
   { theme: 'newyear', from: '12-31', to: '01-01' },
+  { theme: 'hanukkah', hanukkah: [-1, 7] }, // the eight nights: first candle on the eve of 25 Kislev
   { theme: 'christmas', from: '12-01', to: '12-26' },
   { theme: 'valentines', on: '02-14' },
   { theme: 'easter', easter: [-2, 1] }, // Good Friday to Easter Monday
+  { theme: 'holi', holi: [-1, 1] }, // Holika Dahan's bonfire, the day of colours, and the day after
   { theme: 'diwali', diwali: [-2, 2] }, // the five days, Dhanteras to Bhai Dooj
   { theme: 'chinesenewyear', chineseNewYear: [-1, 6] }, // New Year's Eve and the first week
   { theme: 'eid', hijri: { month: 10, from: 1, to: 3 } }, // Eid al-Fitr
@@ -68,24 +75,55 @@ const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
 const dayNo = (y: number, m: number, d: number) => Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
 const localDayNo = (t: Date) => dayNo(t.getFullYear(), t.getMonth() + 1, t.getDate());
 
-export const ANCHORS: readonly Anchor[] = ['easter', 'chineseNewYear', 'diwali'];
-const ANCHOR_DATE: Record<Anchor, (year: number) => [number, number]> = {
+export const ANCHORS: readonly Anchor[] = ['easter', 'chineseNewYear', 'diwali', 'holi', 'hanukkah'];
+/** Each anchor's [month, day] in a year, or null where it cannot be worked out (no Hebrew calendar). */
+const ANCHOR_DATE: Record<Anchor, (year: number) => [number, number] | null> = {
   easter: (y) => easterSunday(y),
   chineseNewYear: lunarNewYear,
   diwali,
+  holi,
+  hanukkah: kislev25,
 };
-const ANCHOR_NAMES: Record<Anchor, string> = { easter: 'Easter Sunday', chineseNewYear: 'Chinese New Year', diwali: 'Diwali' };
+const ANCHOR_NAMES: Record<Anchor, string> = {
+  easter: 'Easter Sunday',
+  chineseNewYear: 'Chinese New Year',
+  diwali: 'Diwali',
+  holi: 'Holi',
+  hanukkah: '25 Kislev',
+};
 const anchorCache = new Map<string, number>();
 /** The day number of `anchor` in `year` (worked out once per year). */
 function anchorDay(anchor: Anchor, year: number): number {
   const key = `${anchor}:${year}`;
   let n = anchorCache.get(key);
   if (n === undefined) {
-    const [m, d] = ANCHOR_DATE[anchor](year);
-    n = dayNo(year, m, d);
+    const md = ANCHOR_DATE[anchor](year);
+    n = md ? dayNo(year, md[0], md[1]) : NaN; // NaN never matches
     anchorCache.set(key, n);
   }
   return n;
+}
+
+let hebrewFmt: Intl.DateTimeFormat | null | undefined;
+/**
+ * 25 Kislev (the first day of Hanukkah) in `year`, from the Hebrew calendar built into Node's Intl
+ * (an exact, arithmetic calendar); it always falls between 28 November and 27 December.
+ */
+export function kislev25(year: number): [number, number] | null {
+  if (hebrewFmt === undefined) {
+    try {
+      hebrewFmt = new Intl.DateTimeFormat('en-u-ca-hebrew', { month: 'long', day: 'numeric' });
+      if (hebrewFmt.resolvedOptions().calendar !== 'hebrew') hebrewFmt = null;
+    } catch {
+      hebrewFmt = null;
+    }
+  }
+  if (!hebrewFmt) return null;
+  for (let d = new Date(year, 10, 20, 12); d.getFullYear() === year; d = new Date(year, d.getMonth(), d.getDate() + 1, 12)) {
+    const p = Object.fromEntries(hebrewFmt.formatToParts(d).map((x) => [x.type, x.value]));
+    if (p.month === 'Kislev' && p.day === '25') return [d.getMonth() + 1, d.getDate()];
+  }
+  return null;
 }
 
 /** Easter Sunday (Western) of `year`, as [month, day]: the anonymous Gregorian computus. */

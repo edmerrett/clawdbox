@@ -15,6 +15,7 @@
  *   POST /themes?enabled=1|0  turn seasonal themes on or off (saved across restarts) -> /state's `themes`
  *        &pin=<theme>|auto    show one theme whatever the date (to preview it), or follow the calendar again
  *        &theme=<theme>&on=1|0  show that theme in its season, or pass over it (Choose Themes)
+ *        &birthday=MM-DD|none   the day the birthday theme shows (Set Birthday…)
  *   GET  /               previewer page
  *   POST /event          only when `tcpEvents` is enabled (Claude Code's native http hooks)
  *
@@ -28,6 +29,7 @@ import { dirname } from 'node:path';
 import { Anim, State, isState, toAnimFile } from '../anim/types.js';
 import { HookEvent } from './reducer.js';
 import { THEMES } from '../anim/themes.js';
+import { isMonthDay } from './settings.js';
 
 export interface ThemeChange {
   enabled?: boolean;
@@ -35,6 +37,8 @@ export interface ThemeChange {
   pin?: string | null;
   /** Show (on) or pass over (off) one theme when it is in season. */
   want?: { theme: string; on: boolean };
+  /** The user's birthday as "MM-DD", or null to forget it. */
+  birthday?: string | null;
 }
 
 export interface ServerDeps {
@@ -210,9 +214,13 @@ export async function startServers(opts: ServerOptions, deps: ServerDeps): Promi
         const pin = url.searchParams.get('pin');
         const theme = url.searchParams.get('theme');
         const on = url.searchParams.get('on');
+        const birthday = url.searchParams.get('birthday');
         const known = `themes: ${Object.keys(THEMES).join(', ')}`;
-        if (v === null && pin === null && theme === null) {
-          return json(res, 400, { error: 'give enabled=1|0, pin=<theme>|auto and/or theme=<theme>&on=1|0' });
+        if (v === null && pin === null && theme === null && birthday === null) {
+          return json(res, 400, { error: 'give enabled=1|0, pin=<theme>|auto, theme=<theme>&on=1|0 and/or birthday=MM-DD|none' });
+        }
+        if (birthday !== null && birthday !== 'none' && !isMonthDay(birthday)) {
+          return json(res, 400, { error: 'birthday must be MM-DD (e.g. 05-14) or none' });
         }
         if (v !== null && v !== '1' && v !== '0') return json(res, 400, { error: 'enabled must be 1 or 0' });
         if (pin !== null && pin !== 'auto' && !Object.hasOwn(THEMES, pin)) {
@@ -229,6 +237,7 @@ export async function startServers(opts: ServerOptions, deps: ServerDeps): Promi
             ...(v !== null && { enabled: v === '1' }),
             ...(pin !== null && { pin: pin === 'auto' ? null : pin }),
             ...(theme !== null && { want: { theme, on: on === '1' } }),
+            ...(birthday !== null && { birthday: birthday === 'none' ? null : birthday }),
           }),
         );
       }

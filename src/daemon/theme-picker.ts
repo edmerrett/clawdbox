@@ -16,6 +16,8 @@ export interface ThemeChoice {
   pin: string | null;
   /** Themes the user does not want (Choose Themes in the menu bar); the calendar passes over them. */
   skip: readonly string[];
+  /** The user's birthday as "MM-DD", if they have set one: the birthday theme shows that day. */
+  birthday?: string | null;
 }
 
 /** One theme, for the menu bar's Choose Themes list. */
@@ -43,6 +45,8 @@ export interface ThemesInfo {
   next: { theme: string; label: string; from: string } | null;
   /** Every theme, whether it is wanted, and when it next shows. */
   list: ThemeEntry[];
+  /** The user's birthday ("MM-DD"), or null. */
+  birthday: string | null;
   /** Where the calendar came from: "built-in", or the path of the user's themes.json. */
   calendar: string;
   /** Problems with the user's themes.json (those entries are skipped). */
@@ -95,25 +99,32 @@ export class ThemePicker {
     return this.rules;
   }
 
-  /** The calendar without the themes the user skipped: where they are passed over, an overlapping one can show. */
-  private wanted(skip: readonly string[]): CalendarRule[] {
-    return this.calendar().filter((r) => !skip.includes(r.theme));
+  /**
+   * The calendar in force for this user: their birthday first (it beats any festival that day), then
+   * the calendar without the themes they skipped, so where one is passed over an overlapping one can show.
+   */
+  private wanted(skip: readonly string[], birthday?: string | null): CalendarRule[] {
+    return [...this.withBirthday(birthday), ...this.calendar()].filter((r) => !skip.includes(r.theme));
+  }
+
+  private withBirthday(birthday?: string | null): CalendarRule[] {
+    return birthday ? [{ theme: 'birthday', on: birthday }] : [];
   }
 
   /** The theme to lay over the standard sprites at `now`, or null for none. */
   pick(now: Date, c: ThemeChoice): Theme | null {
     if (!c.themes) return null;
     if (c.pin && Object.hasOwn(THEMES, c.pin)) return THEMES[c.pin];
-    return activeTheme(now, this.wanted(c.skip));
+    return activeTheme(now, this.wanted(c.skip, c.birthday));
   }
 
   info(now: Date, c: ThemeChoice): ThemesInfo {
     const theme = this.pick(now, c);
-    const rules = this.wanted(c.skip);
+    const rules = this.wanted(c.skip, c.birthday);
     const n = nextTheme(now, rules);
     const next = n ? { theme: n.theme, label: THEMES[n.theme].label, from: n.date } : null;
     const inSeason = activeTheme(now, rules);
-    const runs = this.nextRuns(now);
+    const runs = this.nextRuns(now, c.birthday);
     return {
       enabled: c.themes,
       theme: theme?.name ?? null,
@@ -127,6 +138,7 @@ export class ThemePicker {
         tags: [...t.tags],
         ...runs.get(t.name),
       })),
+      birthday: c.birthday ?? null,
       calendar: this.source,
       ...(this.errors.length && { calendarErrors: this.errors }),
     };
@@ -136,9 +148,9 @@ export class ThemePicker {
    * Each theme's current or next run, from today, on its own (as if nothing else were in the calendar),
    * so the menu can say "Easter: 26 - 29 Mar" whatever the user has ticked.
    */
-  private nextRuns(now: Date): Map<string, { from: string; to: string }> {
-    const rules = this.calendar();
-    const key = isoDay(now);
+  private nextRuns(now: Date, birthday?: string | null): Map<string, { from: string; to: string }> {
+    const rules = [...this.withBirthday(birthday), ...this.calendar()];
+    const key = `${isoDay(now)} ${birthday ?? ''}`;
     if (this.runs?.key === key) return this.runs.runs;
     const runs = new Map<string, { from: string; to: string }>();
     const open = new Map<string, { from: string; to: string }>();
@@ -164,8 +176,12 @@ export class ThemePicker {
   }
 
   /** The calendar for one year, day by day collapsed into spans: for `clawdbox themes calendar`. */
-  year(year: number, skip: readonly string[] = []): { theme: string; label: string; from: string; to: string }[] {
-    const rules = this.wanted(skip);
+  year(
+    year: number,
+    skip: readonly string[] = [],
+    birthday: string | null = null,
+  ): { theme: string; label: string; from: string; to: string }[] {
+    const rules = this.wanted(skip, birthday);
     const out: { theme: string; label: string; from: string; to: string }[] = [];
     for (let d = new Date(year, 0, 1, 12); d.getFullYear() === year; d = new Date(year, d.getMonth(), d.getDate() + 1, 12)) {
       const name = activeTheme(d, rules)?.name;

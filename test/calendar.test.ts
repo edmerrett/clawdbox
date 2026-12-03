@@ -3,8 +3,17 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lunarNewYear, diwali, newMoonAfter, fromJd, toJd } from '../src/anim/astro.js';
-import { DEFAULT_CALENDAR, easterSunday, hijriDate, nextTheme, parseCalendar, ruleMatches, themeOn } from '../src/anim/calendar.js';
+import { lunarNewYear, diwali, holi, newMoonAfter, fullMoonAfter, fromJd, toJd } from '../src/anim/astro.js';
+import {
+  kislev25,
+  DEFAULT_CALENDAR,
+  easterSunday,
+  hijriDate,
+  nextTheme,
+  parseCalendar,
+  ruleMatches,
+  themeOn,
+} from '../src/anim/calendar.js';
 import { THEMES } from '../src/anim/themes.js';
 import { ThemePicker } from '../src/daemon/theme-picker.js';
 
@@ -48,7 +57,8 @@ test('date ranges: inclusive, wrap over New Year, one-off years', () => {
 test('nextTheme finds the next change', () => {
   assert.deepEqual(nextTheme(day('2026-11-02'), DEFAULT_CALENDAR), { theme: 'diwali', date: '2026-11-06' });
   assert.deepEqual(nextTheme(day('2026-11-12'), DEFAULT_CALENDAR), { theme: 'christmas', date: '2026-12-01' });
-  assert.deepEqual(nextTheme(day('2026-12-03'), DEFAULT_CALENDAR), { theme: 'newyear', date: '2026-12-31' });
+  assert.deepEqual(nextTheme(day('2026-12-03'), DEFAULT_CALENDAR), { theme: 'hanukkah', date: '2026-12-04' });
+  assert.deepEqual(nextTheme(day('2026-12-14'), DEFAULT_CALENDAR), { theme: 'newyear', date: '2026-12-31' });
   assert.equal(nextTheme(day('2026-12-03'), []), null);
 });
 
@@ -142,7 +152,8 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
     theme: null,
     label: 'Christmas',
     pinned: null,
-    next: { theme: 'newyear', label: 'Happy New Year', from: '2026-12-31' },
+    next: { theme: 'hanukkah', label: 'Hanukkah', from: '2026-12-04' },
+    birthday: null,
     calendar: 'built-in',
   });
   const july = p.info(day('2026-07-03'), { themes: true, pin: null, skip: [] });
@@ -154,13 +165,17 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
       'newyear 2026-01-01 2026-01-01',
       'valentines 2026-02-14 2026-02-14',
       'chinesenewyear 2026-02-16 2026-02-23',
-      'ramadan 2026-02-24 2026-03-19',
+      'ramadan 2026-02-24 2026-03-01',
+      'holi 2026-03-02 2026-03-04',
+      'ramadan 2026-03-05 2026-03-19',
       'eid 2026-03-20 2026-03-22',
       'easter 2026-04-03 2026-04-06',
       'eid 2026-05-27 2026-05-30',
       'halloween 2026-10-25 2026-10-31',
       'diwali 2026-11-06 2026-11-10',
-      'christmas 2026-12-01 2026-12-26',
+      'christmas 2026-12-01 2026-12-03',
+      'hanukkah 2026-12-04 2026-12-12',
+      'christmas 2026-12-13 2026-12-26',
       'newyear 2026-12-31 2026-12-31',
     ],
   );
@@ -174,7 +189,7 @@ test('skipped themes are passed over: an overlapping theme shows instead, and a 
   assert.equal(p.pick(day('2027-02-14'), c(['valentines', 'ramadan'])), null);
   assert.equal(p.pick(day('2026-04-04'), c(['easter'])), null);
   assert.equal(p.pick(day('2026-04-04'), c(['easter'], 'easter'))?.name, 'easter', 'a pin previews even a skipped theme');
-  const info = p.info(day('2026-12-03'), c(['christmas', 'newyear']));
+  const info = p.info(day('2026-12-03'), c(['christmas', 'newyear', 'hanukkah']));
   assert.equal(info.theme, null);
   assert.deepEqual(
     info.next,
@@ -183,7 +198,7 @@ test('skipped themes are passed over: an overlapping theme shows instead, and a 
   );
   assert.deepEqual(
     info.list.filter((t) => !t.on).map((t) => t.name),
-    ['christmas', 'newyear'],
+    ['christmas', 'newyear', 'hanukkah'],
   );
   assert.ok(!p.year(2026, ['ramadan', 'eid']).some((s) => s.theme === 'ramadan' || s.theme === 'eid'));
 });
@@ -250,4 +265,75 @@ test('new moons are right to the minute', () => {
     const nm = fromJd(newMoonAfter(toJd(new Date(from)))).getTime();
     assert.ok(Math.abs(nm - Date.parse(`${at}:00Z`)) < 2 * 60_000, `${at}: got ${new Date(nm).toISOString()}`);
   }
+});
+
+test('Holi: the full moon of Phalguna, and the theme always covers the published day of colours', () => {
+  const published: Record<number, string> = {
+    2020: '03-10',
+    2021: '03-29',
+    2022: '03-18',
+    2023: '03-08',
+    2024: '03-25',
+    2025: '03-14',
+    2026: '03-04',
+    2027: '03-22',
+    2028: '03-11',
+    2029: '03-01',
+    2030: '03-20',
+  };
+  for (const [y, md] of Object.entries(published)) {
+    // 2026: a lunar eclipse on the full moon moved Holi a day; the span (bonfire to the day after) still covers it
+    assert.equal(
+      themeOn(
+        day(`${y}-${md}`),
+        DEFAULT_CALENDAR.filter((r) => r.theme === 'holi'),
+      ),
+      'holi',
+      `Holi ${y}`,
+    );
+    if (+y !== 2026)
+      assert.equal(
+        holi(+y)
+          .map((n) => String(n).padStart(2, '0'))
+          .join('-'),
+        md,
+        `Holi ${y} exactly`,
+      );
+  }
+  // full moons to the minute: 3 Mar 2026 11:38, 25 Mar 2024 07:00 (UT)
+  for (const [from, at] of [
+    ['2026-02-25', '2026-03-03T11:38'],
+    ['2024-03-15', '2024-03-25T07:00'],
+  ]) {
+    const fm = fromJd(fullMoonAfter(toJd(new Date(from)))).getTime();
+    assert.ok(Math.abs(fm - Date.parse(`${at}:00Z`)) < 2 * 60_000, `full moon ${at}`);
+  }
+});
+
+test('Hanukkah: 25 Kislev from the Hebrew calendar, eight nights from the eve', () => {
+  const published: Record<number, string> = { 2023: '12-8', 2024: '12-26', 2025: '12-15', 2026: '12-5', 2027: '12-25', 2028: '12-13' };
+  for (const [y, md] of Object.entries(published)) assert.equal(kislev25(+y)?.join('-'), md, `25 Kislev ${y}`);
+  const h = DEFAULT_CALENDAR.filter((r) => r.theme === 'hanukkah');
+  assert.equal(themeOn(day('2026-12-03'), h), null);
+  assert.equal(themeOn(day('2026-12-04'), h), 'hanukkah', 'the first candle is lit on the eve');
+  assert.equal(themeOn(day('2026-12-12'), h), 'hanukkah', 'the eighth day');
+  assert.equal(themeOn(day('2026-12-13'), h), null);
+  assert.equal(themeOn(day('2028-01-01'), h), 'hanukkah', 'Hanukkah 2027 runs into the New Year');
+});
+
+test('birthday: shows on the day set (beating any festival), nowhere without a date', () => {
+  const p = new ThemePicker(join(tmpdir(), 'clawdbox-no-such-dir', 'themes.json'));
+  const c = (birthday: string | null, skip: string[] = []) => ({ themes: true, pin: null, skip, birthday });
+  assert.equal(p.pick(day('2026-12-25'), c('12-25'))?.name, 'birthday', 'a Christmas birthday is still a birthday');
+  assert.equal(p.pick(day('2026-12-25'), c(null))?.name, 'christmas');
+  assert.equal(p.pick(day('2026-12-26'), c('12-25'))?.name, 'christmas', 'one day only');
+  assert.equal(p.pick(day('2026-12-25'), c('12-25', ['birthday']))?.name, 'christmas', 'and it can be unticked');
+  const info = p.info(day('2026-12-03'), c('05-14'));
+  assert.equal(info.birthday, '05-14');
+  assert.deepEqual(
+    info.list.find((t) => t.name === 'birthday'),
+    { name: 'birthday', label: 'Birthday', on: true, tags: [], from: '2027-05-14', to: '2027-05-14' },
+  );
+  assert.equal(p.info(day('2026-12-03'), c(null)).list.find((t) => t.name === 'birthday')?.from, undefined, 'no date, no dates');
+  assert.ok(p.year(2027, [], '05-14').some((s) => s.theme === 'birthday' && s.from === '2027-05-14'));
 });

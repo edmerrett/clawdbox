@@ -122,7 +122,12 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   const picker = new ThemePicker(cfg.calendarPath ?? defaultCalendarPath(), log);
   /** The theme the panel's set was drawn with (null: none). */
   /** What the picker needs from the settings: on/off, a pin, and the themes to pass over. */
-  const choice = () => ({ themes: settings.themes, pin: settings.pin, skip: skippedThemes(settings.choices) });
+  const choice = () => ({
+    themes: settings.themes,
+    pin: settings.pin,
+    skip: skippedThemes(settings.choices),
+    birthday: settings.birthday,
+  });
   let theme: Theme | null = picker.pick(new Date(), choice());
   /** What the panel plays: the base set, with the theme in season laid over it while themes are on. */
   let anims = withTheme(base, theme);
@@ -196,8 +201,15 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
       themes: change.enabled ?? settings.themes,
       pin: change.pin === undefined ? settings.pin : change.pin,
       choices,
+      birthday: change.birthday === undefined ? settings.birthday : change.birthday,
     };
-    if (next.themes !== settings.themes || next.pin !== settings.pin || next.choices !== settings.choices) {
+    if (
+      next.themes !== settings.themes ||
+      next.pin !== settings.pin ||
+      next.choices !== settings.choices ||
+      next.birthday !== settings.birthday
+    ) {
+      if (change.birthday !== undefined) log(`birthday ${change.birthday ?? 'forgotten'}`);
       if (change.want) log(`theme ${change.want.theme} ${change.want.on ? 'wanted' : 'skipped'}`);
       Object.assign(settings, next);
       try {

@@ -774,6 +774,291 @@ export function chineseNewYearIdle(): Anim {
   return story(steps);
 }
 
+/* ---------- Hanukkah ---------- */
+
+const CANDLE_BLUE: Rgb = [0x30, 0x70, 0xff];
+const CANDLE_LIGHT: Rgb = [0x90, 0xc0, 0xff];
+const MENORAH: Rgb = [0xd0, 0xa0, 0x20];
+const DREIDEL: Rgb = [0x40, 0x80, 0xff];
+const SILVER: Rgb = [0xc0, 0xc0, 0xd0];
+/** The eight candles' columns, a gap between each so they read as candles; the shamash (the helper) stands taller in the middle. */
+const CANDLE_X = [0, 2, 4, 6, 9, 11, 13, 15];
+const SHAMASH_X = 7; // two columns wide: 7 and 8
+/** The order they are lit in: left to right, the newest first. */
+const LIGHT_ORDER = CANDLE_X;
+
+/** The menorah on its shelf above Clawd: candles on rows 3-4, the shamash rows 1-4, the holder on row 5. */
+function menorah(c: Canvas, lit: number, shamashLit: boolean, i: number) {
+  c.rect(0, 5, 16, 1, MENORAH);
+  c.rect(SHAMASH_X, 1, 2, 4, WHITE);
+  CANDLE_X.forEach((x, k) => c.rect(x, 3, 1, 2, k % 2 ? CANDLE_LIGHT : CANDLE_BLUE));
+  const tones: Rgb[] = [GOLD, [0xff, 0x90, 0x10], WHITE];
+  const flame = (x: number, y: number, k: number) => c.set(x, y, tones[(i + k) % 3]);
+  if (shamashLit) (flame(SHAMASH_X, 0, 0), flame(SHAMASH_X + 1, 0, 1));
+  LIGHT_ORDER.slice(0, lit).forEach((x, k) => flame(x, 2, k + 1));
+}
+
+/** A dreidel at columns 13-15, rows 11-14, spinning (its faces flash by), or toppled when `down`. */
+function dreidel(c: Canvas, i: number) {
+  c.set(14, 11, SILVER);
+  c.blit(i % 2 ? ['BWB', 'BBB', '.B.'] : ['WBW', 'WWW', '.W.'], 13, 12, { B: DREIDEL, W: SILVER });
+}
+
+/**
+ * Clawd under a menorah on the shelf: the shamash is lit, then it lights the eight candles one by one,
+ * and they all burn together while a dreidel spins beside him.
+ */
+export function hanukkahIdle(): Anim {
+  const scene = (c: Canvas, lit: number, shamash: boolean, i: number, blink = false) => {
+    menorah(c, lit, shamash, i);
+    clawd(c, 0, CLAWD_TOP, blink);
+    dreidel(c, i);
+  };
+  const steps: [number, (c: Canvas) => void][] = [
+    [400, (c) => scene(c, 0, false, 0)],
+    [300, (c) => scene(c, 0, true, 1)],
+  ];
+  for (let n = 1; n <= 8; n++) steps.push([200, (c) => scene(c, n, true, n)]);
+  for (let i = 0; i < 8; i++) steps.push([250, (c) => scene(c, 8, true, i, i === 5)]);
+  return story(steps);
+}
+
+/* ---------- Holi ---------- */
+
+const GULAL: Rgb[] = [
+  [0xff, 0x30, 0xa0], // pink
+  [0x30, 0xe0, 0x50], // green
+  [0xff, 0xd0, 0x20], // yellow
+  [0x30, 0x90, 0xff], // blue
+  [0xa0, 0x40, 0xff], // purple
+];
+const dimmed = (c: Rgb): Rgb => [c[0] >> 1, c[1] >> 1, c[2] >> 1];
+
+/** One throw of colour: where it flies (three points), where it lands on Clawd, and the spots it leaves. */
+interface Throw {
+  col: Rgb;
+  path: [number, number][];
+  splat: [number, number];
+  spots: [number, number][];
+}
+const THROWS: Throw[] = [
+  {
+    col: GULAL[0],
+    path: [
+      [15, 3],
+      [13, 5],
+      [12, 7],
+    ],
+    splat: [11, 9],
+    spots: [
+      [11, 9],
+      [12, 10],
+      [10, 10],
+      [11, 11],
+    ],
+  },
+  {
+    col: GULAL[1],
+    path: [
+      [0, 3],
+      [2, 5],
+      [3, 7],
+    ],
+    splat: [4, 9],
+    spots: [
+      [4, 9],
+      [3, 10],
+      [5, 10],
+      [5, 8],
+    ],
+  },
+  {
+    col: GULAL[2],
+    path: [
+      [8, 0],
+      [8, 2],
+      [8, 4],
+    ],
+    splat: [7, 7],
+    spots: [
+      [6, 7],
+      [8, 7],
+      [7, 8],
+      [9, 7],
+    ],
+  },
+  {
+    col: GULAL[3],
+    path: [
+      [15, 12],
+      [14, 11],
+      [13, 10],
+    ],
+    splat: [9, 11],
+    spots: [
+      [8, 11],
+      [9, 12],
+      [10, 11],
+      [7, 12],
+    ],
+  },
+];
+
+/** Clawd (centred, at x 2, shifted by `dx`) wearing every spot of colour from the first `n` throws. */
+function colouredClawd(c: Canvas, n: number, dx = 0, blink = false) {
+  clawd(c, 2 + dx, CLAWD_TOP, blink);
+  THROWS.slice(0, n).forEach((t) => t.spots.forEach(([x, y]) => c.set(x + dx, y, t.col)));
+}
+
+/** A puff of powder bursting at (x, y). */
+function puff(c: Canvas, x: number, y: number, col: Rgb, big: boolean) {
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ])
+    c.set(x + dx, y + dy, col);
+  if (big)
+    for (const [dx, dy] of [
+      [2, 0],
+      [-2, 0],
+      [0, -2],
+      [1, -1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ])
+      c.set(x + dx, y + dy, dimmed(col));
+}
+
+/**
+ * Holi: clouds of coloured powder fly in from all sides and burst on Clawd, until he is covered in
+ * pink, green, yellow and blue; he beams in a haze of colour, then shakes it all off and it begins again.
+ */
+export function holiIdle(): Anim {
+  const steps: [number, (c: Canvas) => void][] = [[400, (c) => colouredClawd(c, 0)]];
+  THROWS.forEach((t, k) => {
+    for (const [x, y] of t.path) {
+      steps.push([150, (c) => (colouredClawd(c, k), c.rect(x, y, 2, 2, t.col))]);
+    }
+    steps.push([150, (c) => (colouredClawd(c, k + 1, 0, true), puff(c, t.splat[0], t.splat[1], t.col, true))]);
+    steps.push([150, (c) => colouredClawd(c, k + 1)]);
+  });
+  // he beams in a haze of colour
+  const haze: [number, number][] = [
+    [1, 2],
+    [5, 1],
+    [10, 3],
+    [14, 1],
+    [2, 5],
+    [13, 6],
+    [7, 2],
+    [0, 12],
+    [15, 13],
+  ];
+  for (let i = 0; i < 6; i++) {
+    steps.push([
+      250,
+      (c) => {
+        haze.forEach(([x, y], k) => c.set(x, (y + i) % 7, dimmed(GULAL[(k + i) % GULAL.length])));
+        colouredClawd(c, THROWS.length, 0, i === 3);
+      },
+    ]);
+  }
+  // a good shake, and the colour falls off as dust
+  for (const [dx, n] of [
+    [1, 4],
+    [-1, 3],
+    [1, 2],
+    [-1, 1],
+    [0, 0],
+  ] as const) {
+    steps.push([
+      160,
+      (c) => {
+        colouredClawd(c, n, dx);
+        for (let x = 1; x < 15; x += 3) c.set(x + (n % 2), 15, dimmed(GULAL[(x + n) % GULAL.length]));
+      },
+    ]);
+  }
+  steps.push([400, (c) => colouredClawd(c, 0)]);
+  return story(steps);
+}
+
+/* ---------- Birthday ---------- */
+
+const ICING: Rgb = [0xff, 0xf0, 0xf0];
+const SPONGE: Rgb = [0xff, 0x70, 0xb0];
+const PLATE: Rgb = [0xa0, 0xa0, 0xb0];
+const BALLOONS: [number, Rgb][] = [
+  [1, [0xff, 0x20, 0x40]],
+  [8, [0x30, 0x90, 0xff]],
+];
+/** The cake at columns 11-15: icing with a drip, pink sponge, a plate; two candles on top. */
+const CAKE = ['WWWWW', 'PWPPW', 'PPPPP', 'PPPPP'];
+
+/** Balloons bobbing up and down, strings hanging. */
+function balloons(c: Canvas, i: number) {
+  BALLOONS.forEach(([x, col], k) => {
+    const y = (i + k) % 4 < 2 ? 0 : 1;
+    c.rect(x, y, 2, 2, col);
+    c.set(x + 1, y + 2, PLATE);
+    c.set(x + 1, y + 3, PLATE);
+  });
+}
+
+/** The cake, its candles lit (flames flickering), blown (leaning, `blown`), or out (smoke rising). */
+function cake(c: Canvas, flames: 'lit' | 'blown' | 'out', i: number) {
+  c.blit(CAKE, 11, 11, { W: ICING, P: SPONGE });
+  c.rect(10, 15, 6, 1, PLATE);
+  c.rect(12, 9, 1, 2, [0x40, 0xc0, 0xff]);
+  c.rect(14, 9, 1, 2, GOLD);
+  for (const x of [12, 14]) {
+    if (flames === 'lit') c.set(x, 8, i % 2 ? GOLD : [0xff, 0x90, 0x10]);
+    if (flames === 'blown') c.set(x + 1, 8, [0xff, 0x90, 0x10]);
+    if (flames === 'out') c.set(x + (i % 2), 8 - (i % 3), PLATE);
+  }
+}
+
+/**
+ * Clawd in a party hat beside a birthday cake, balloons bobbing: he takes a deep breath, blows the
+ * candles out, and confetti bursts all over; then the candles are lit again.
+ */
+export function birthdayIdle(): Anim {
+  const confetti: [number, number, Rgb][] = [
+    [2, 3, GULAL[0]],
+    [6, 1, GULAL[1]],
+    [10, 2, GULAL[2]],
+    [13, 4, GULAL[3]],
+    [4, 6, GULAL[4]],
+    [11, 6, GULAL[0]],
+    [0, 8, GULAL[2]],
+    [15, 1, GULAL[1]],
+  ];
+  const steps: [number, (c: Canvas) => void][] = [];
+  for (let i = 0; i < 4; i++) steps.push([250, (c) => (balloons(c, i), partyClawd(c, 0), cake(c, 'lit', i))]);
+  // a deep breath...
+  steps.push([450, (c) => (balloons(c, 0), partyClawd(c, 0, CLAWD_BLINK), cake(c, 'lit', 0))]);
+  // ...and blow
+  steps.push([200, (c) => (balloons(c, 1), partyClawd(c, 0), cake(c, 'blown', 0), c.set(12, 7, WHITE), c.set(13, 6, WHITE))]);
+  steps.push([300, (c) => (balloons(c, 1), partyClawd(c, 0), cake(c, 'out', 0))]);
+  // hooray: confetti everywhere, drifting down
+  for (let f = 0; f < 4; f++) {
+    steps.push([
+      f === 0 ? 200 : 260,
+      (c) => {
+        for (const [x, y, col] of confetti) c.set(x + (f % 2), y + f * 2, col);
+        balloons(c, 2 + f);
+        partyClawd(c, 0, f === 1 ? CLAWD_BLINK : CLAWD);
+        cake(c, 'out', f + 1);
+      },
+    ]);
+  }
+  steps.push([400, (c) => (balloons(c, 2), partyClawd(c, 0), cake(c, 'out', 3))]);
+  return story(steps);
+}
+
 /* ---------- the registry ---------- */
 
 const idleTheme = (name: string, label: string, draw: () => Anim, tags: readonly ThemeTag[] = []): Theme => ({
@@ -794,7 +1079,10 @@ export const THEMES: Record<string, Theme> = {
   eid: idleTheme('eid', 'Eid', eidIdle, CULTURAL),
   diwali: idleTheme('diwali', 'Diwali', diwaliIdle, CULTURAL),
   chinesenewyear: idleTheme('chinesenewyear', 'Chinese New Year', chineseNewYearIdle, CULTURAL),
+  holi: idleTheme('holi', 'Holi', holiIdle, CULTURAL),
+  hanukkah: idleTheme('hanukkah', 'Hanukkah', hanukkahIdle, CULTURAL),
   halloween: idleTheme('halloween', 'Halloween', halloweenIdle),
+  birthday: idleTheme('birthday', 'Birthday', birthdayIdle), // shows on the day the user sets
 };
 
 /** Whether a theme is on by default: everything but the religious and cultural festivals. */

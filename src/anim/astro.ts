@@ -19,7 +19,15 @@ export const toJd = (t: Date) => t.getTime() / 86_400_000 + 2_440_587.5;
 export const fromJd = (jd: number) => new Date((jd - 2_440_587.5) * 86_400_000);
 
 /** The new moon of lunation `k` (0 = 6 Jan 2000), as a Julian Day in UT. */
-export function newMoonJd(k: number): number {
+export const newMoonJd = (k: number) => phaseJd(k, false);
+/** The full moon of lunation `k` (the one after that new moon), as a Julian Day in UT. */
+export const fullMoonJd = (k: number) => phaseJd(k + 0.5, true);
+
+/** A new (or, with `full`, a full) moon at lunation `k`; the two differ only in the first seven terms. */
+function phaseJd(k: number, full: boolean): number {
+  const c = full
+    ? [-0.40614, 0.17302, 0.01614, 0.01043, 0.00734, -0.00515, 0.00209]
+    : [-0.4072, 0.17241, 0.01608, 0.01039, 0.00739, -0.00514, 0.00208];
   const T = k / 1236.85;
   const T2 = T * T;
   const T3 = T2 * T;
@@ -31,13 +39,13 @@ export function newMoonJd(k: number): number {
   const F = 160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 + 0.000000011 * T4;
   const Om = 124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3;
   jde +=
-    -0.4072 * sin(Mp) +
-    0.17241 * E * sin(M) +
-    0.01608 * sin(2 * Mp) +
-    0.01039 * sin(2 * F) +
-    0.00739 * E * sin(Mp - M) -
-    0.00514 * E * sin(Mp + M) +
-    0.00208 * E * E * sin(2 * M) -
+    c[0] * sin(Mp) +
+    c[1] * E * sin(M) +
+    c[2] * sin(2 * Mp) +
+    c[3] * sin(2 * F) +
+    c[4] * E * sin(Mp - M) +
+    c[5] * E * sin(Mp + M) +
+    c[6] * E * E * sin(2 * M) -
     0.00111 * sin(Mp - 2 * F) -
     0.00057 * sin(Mp + 2 * F) +
     0.00056 * E * sin(2 * Mp + M) -
@@ -75,6 +83,13 @@ export function newMoonJd(k: number): number {
   ];
   for (const [arg, , amp] of A) jde += amp * 0.000001 * sin(arg);
   return jde - DELTA_T_DAYS;
+}
+
+/** The first full moon at or after `jd` (UT). */
+export function fullMoonAfter(jd: number): number {
+  let k = Math.floor((jd - 2451550.09766) / SYNODIC) - 1;
+  while (fullMoonJd(k) < jd) k++;
+  return fullMoonJd(k);
 }
 
 /** The first new moon at or after `jd` (UT). */
@@ -176,4 +191,22 @@ export function diwali(year: number): [number, number] {
   const nm = newMoonAfter(start);
   const [, m, d] = dateAt(nm - 18 / 24, IST);
   return [m, d];
+}
+
+/**
+ * Holi (the day of colours) of `year`, as [month, day] in India: the day after Holika Dahan, the
+ * bonfire on the evening of the full moon (purnima) of Phalguna. Phalguna is the lunar month that
+ * begins with the new moon while the Sun is in sidereal Aquarius (from about 13 February). As for
+ * Diwali, the bonfire is on the day whose evening falls inside the purnima, the date of the full
+ * moon less 18 hours. Some years an eclipse or a Bhadra period moves it a day; the theme spans the
+ * bonfire to the day after Holi, so the day of colours is always inside it.
+ */
+export function holi(year: number): [number, number] {
+  const IST = 5.5;
+  const ayanamsa = 23.85 + (year - 2000) / 71.6;
+  const kumbha = sunReaches((300 + ayanamsa) % 360, toJd(new Date(Date.UTC(year, 0, 1))));
+  const fm = fullMoonAfter(newMoonAfter(kumbha));
+  const [y, m, d] = dateAt(fm - 18 / 24, IST);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return [next.getUTCMonth() + 1, next.getUTCDate()];
 }

@@ -102,21 +102,26 @@ Code mod below always shows the standard idle.)
 | Valentine's Day | 14 February | blushes; a heart pops out of him, grows, beats twice and bursts into hearts that float away |
 | Easter | Good Friday - Easter Monday | in bunny ears; a painted egg rocks, cracks, its top flies off and a chick pops out to cheep |
 | Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
+| Holi | the bonfire night, the day of colours and the day after | covered in colour as clouds of powder burst on him, then shakes it off |
+| Hanukkah | the eight nights, from the eve of 25 Kislev | under a menorah whose candles are lit one by one, a dreidel spinning |
+| Birthday | the day you set | in a party hat by a cake; blows out the candles, and confetti bursts |
 | Chinese New Year | New Year's Eve and the first week | under swaying red lanterns; a string of firecrackers bangs one by one and he winces at each |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
 | Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | jumping for joy under swinging bunting and a crescent and star, confetti falling |
 | Halloween | 25 - 31 October | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
 
 The dates that move are worked out, not listed, so the calendar is right every year without an update: Easter by the
-Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node, Chinese New Year and Diwali
-from the moon and the Sun (new moons to the minute, by Meeus's *Astronomical Algorithms*; tested against the published
+Gregorian computus, Ramadan and Eid from the Umm al-Qura Islamic calendar built into Node, Chinese New Year, Diwali and
+Holi from the moon and the Sun, Hanukkah from the Hebrew calendar built into Node (new moons to the minute, by Meeus's *Astronomical Algorithms*; tested against the published
 dates). Every day runs midnight to
 midnight, local time, and the daemon checks the clock every minute, so a theme arrives on its first day by itself.
 `clawdbox themes calendar [year]` lists the dates.
 
 **Pick the ones you celebrate.** Not everyone marks every one of these, so under the switch, **Choose Themes** lists
-each theme with its next dates. Christmas, New Year, Valentine's Day and Halloween start ticked; the religious and
-cultural festivals (Easter, Diwali, Chinese New Year, Ramadan and Eid) start unticked, so tick the ones you keep.
+each theme with its next dates. Christmas, New Year, Valentine's Day, Halloween and your birthday start ticked; the
+religious and cultural festivals (Easter, Diwali, Holi, Hanukkah, Chinese New Year, Ramadan and Eid) start unticked, so
+tick the ones you keep. **Set Birthday…** at the bottom asks for your birthday (only the day and month are kept;
+`clawdbox themes birthday 05-14` from Terminal); on the day, it beats any festival.
 (`clawdbox themes list`, `clawdbox themes enable diwali` and `disable halloween` do the same from Terminal.) An
 unticked theme is simply passed over: if another one overlaps it, that one shows, otherwise the standard idle does.
 Only what you tick or untick is remembered, so a theme added in a later release starts the right way by itself.
@@ -134,6 +139,8 @@ edit within a minute. The first entry that matches a day wins:
     { "theme": "easter", "easter": [-2, 1] },
     { "theme": "diwali", "diwali": [-2, 2] },
     { "theme": "chinesenewyear", "chineseNewYear": [-1, 6] },
+    { "theme": "holi", "holi": [-1, 1] },
+    { "theme": "hanukkah", "hanukkah": [-1, 7] },
     { "theme": "eid", "hijri": { "month": 10, "from": 1, "to": 3 } },
     { "theme": "ramadan", "hijri": { "month": 9 } },
     { "theme": "halloween", "from": "2027-10-30", "to": "2027-10-31" }
@@ -142,7 +149,7 @@ edit within a minute. The first entry that matches a day wins:
 ```
 
 `from`/`to`/`on` take `MM-DD` (every year) or `YYYY-MM-DD` (that year only, handy if your community sights the moon a
-day apart from Umm al-Qura); `easter`, `diwali` and `chineseNewYear` are days from Easter Sunday, Diwali (Lakshmi Puja) and the Lunar New Year's first day; `hijri` is an Islamic month with optional days. An
+day apart from Umm al-Qura); `easter`, `diwali`, `chineseNewYear`, `holi` and `hanukkah` are days from Easter Sunday, Diwali (Lakshmi Puja), the Lunar New Year's first day, Holi's day of colours and 25 Kislev; `hijri` is an Islamic month with optional days. An
 entry that is not understood is skipped and logged, never the whole file. To see a theme out of season,
 `clawdbox themes pin halloween`; `clawdbox themes auto` goes back to the calendar.
 

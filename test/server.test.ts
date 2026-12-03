@@ -160,6 +160,16 @@ test('/themes?theme=&on= wants or skips one theme, and validates both', async ()
   assert.deepEqual(themeCalls, [{ want: { theme: 'easter', on: false } }, { want: { theme: 'easter', on: true } }]);
 });
 
+test('/themes?birthday= sets or forgets the birthday, and refuses days that do not exist', async () => {
+  themeCalls.length = 0;
+  assert.equal((await post('/themes?birthday=05-14', '')).status, 200);
+  assert.equal((await post('/themes?birthday=none', '')).status, 200);
+  assert.equal((await post('/themes?birthday=02-30', '')).status, 400);
+  assert.equal((await post('/themes?birthday=5-14', '')).status, 400);
+  assert.equal((await post('/themes?birthday=05-14', '', { origin: 'https://evil.example' })).status, 403);
+  assert.deepEqual(themeCalls, [{ birthday: '05-14' }, { birthday: null }]);
+});
+
 test('/anims follows a swapped animation set', async () => {
   let set = clawdSprites();
   const s3 = await startServers(

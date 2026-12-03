@@ -17,9 +17,19 @@ export interface Settings {
    * the rest on; see src/anim/themes.ts), so a theme added in a later release starts the right way.
    */
   choices: Record<string, boolean>;
+  /** The user's birthday as "MM-DD" (no year), for the birthday theme; null until they set it. */
+  birthday: string | null;
 }
 
-export const DEFAULT_SETTINGS: Settings = { themes: false, pin: null, choices: {} };
+export const DEFAULT_SETTINGS: Settings = { themes: false, pin: null, choices: {}, birthday: null };
+
+/** A month and day that exist in some year ("02-29" included), as "MM-DD". */
+export function isMonthDay(v: unknown): v is string {
+  const m = typeof v === 'string' ? /^(\d{2})-(\d{2})$/.exec(v) : null;
+  if (!m) return false;
+  const [mo, d] = [+m[1], +m[2]];
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(2024, mo, 0)).getUTCDate();
+}
 
 const THEME_NAME = /^[a-z]{1,32}$/;
 
@@ -44,6 +54,7 @@ export function loadSettings(path: string): Settings {
     themes: typeof o.themes === 'boolean' ? o.themes : DEFAULT_SETTINGS.themes,
     pin: typeof o.pin === 'string' && THEME_NAME.test(o.pin) ? o.pin : DEFAULT_SETTINGS.pin,
     choices: readChoices(o),
+    birthday: isMonthDay(o.birthday) ? o.birthday : null,
   };
 }
 

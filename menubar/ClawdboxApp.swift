@@ -43,6 +43,8 @@ struct DaemonState: Decodable {
         let label: String?
         /// Every theme, whether the user wants it, and its next dates (older daemons do not send this).
         let list: [Entry]?
+        /// The user's birthday, "MM-DD", if set (older daemons do not send this).
+        let birthday: String?
         struct Entry: Decodable {
             let name: String
             let label: String
@@ -886,6 +888,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 it.state = t.on ? .on : .off
                 chooseThemesMenu.addItem(it)
             }
+            if list.contains(where: { $0.name == "birthday" }) {
+                chooseThemesMenu.addItem(.separator())
+                let set = NSMenuItem(title: "Set Birthday…", action: #selector(setBirthday), keyEquivalent: "")
+                set.target = self
+                chooseThemesMenu.addItem(set)
+            }
         }
     }
 
@@ -903,6 +911,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// "Easter (26 Mar – 29 Mar)", or just the name when it is not in the next year.
     private func themeTitle(_ t: DaemonState.Themes.Entry) -> String {
+        if t.name == "birthday" && t.from == nil { return "\(t.label) (no date set)" }
         guard let a = t.from.flatMap({ AppDelegate.isoDay.date(from: $0) }),
               let b = t.to.flatMap({ AppDelegate.isoDay.date(from: $0) }) else { return t.label }
         let from = AppDelegate.shortDay.string(from: a)
@@ -949,6 +958,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var url = URLComponents(url: daemonBase.appendingPathComponent("themes"), resolvingAgainstBaseURL: false)!
         url.queryItems = [URLQueryItem(name: "theme", value: name), URLQueryItem(name: "on", value: want ? "1" : "0")]
         post(url.url!)
+    }
+
+    /// Ask for the user's birthday (the year is ignored) and tell the daemon; Remove forgets it.
+    @objc private func setBirthday() {
+        guard reachable else { return }
+        let current = lastState?.themes?.birthday
+        let picker = NSDatePicker(frame: NSRect(x: 0, y: 0, width: 140, height: 24))
+        picker.datePickerStyle = .textFieldAndStepper
+        picker.datePickerElements = .yearMonthDay
+        picker.dateValue = birthdayDate(current) ?? Date()
+        let a = NSAlert()
+        a.messageText = "Your birthday"
+        a.informativeText = "Clawd celebrates with a cake on the day. Only the day and month are kept."
+        a.accessoryView = picker
+        a.addButton(withTitle: "Save")
+        a.addButton(withTitle: "Cancel")
+        if current != nil { a.addButton(withTitle: "Remove") }
+        NSApp.activate(ignoringOtherApps: true)  // a menu bar app is never frontmost on its own
+        let answer = a.runModal()
+        let value: String
+        if answer == .alertFirstButtonReturn {
+            let c = Calendar.current.dateComponents([.month, .day], from: picker.dateValue)
+            value = String(format: "%02d-%02d", c.month ?? 1, c.day ?? 1)
+        } else if answer == .alertThirdButtonReturn {
+            value = "none"
+        } else {
+            return
+        }
+        var url = URLComponents(url: daemonBase.appendingPathComponent("themes"), resolvingAgainstBaseURL: false)!
+        url.queryItems = [URLQueryItem(name: "birthday", value: value)]
+        post(url.url!)
+    }
+
+    /// "MM-DD" as a date this year, for the picker.
+    private func birthdayDate(_ md: String?) -> Date? {
+        guard let parts = md?.split(separator: "-").compactMap({ Int($0) }), parts.count == 2 else { return nil }
+        var c = Calendar.current.dateComponents([.year], from: Date())
+        c.month = parts[0]
+        c.day = parts[1]
+        return Calendar.current.date(from: c)
     }
 
     /// Let the hooks drive the panel again.

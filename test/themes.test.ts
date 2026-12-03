@@ -122,7 +122,11 @@ test('religious and cultural festivals are tagged and start off; the rest start 
   const cultural = Object.values(THEMES)
     .filter((t) => t.tags.includes('cultural'))
     .map((t) => t.name);
-  assert.deepEqual(cultural.sort(), ['chinesenewyear', 'diwali', 'easter', 'eid', 'ramadan'], 'Christmas is Santa: not tagged');
+  assert.deepEqual(
+    cultural.sort(),
+    ['chinesenewyear', 'diwali', 'easter', 'eid', 'hanukkah', 'holi', 'ramadan'],
+    'Christmas is Santa: not tagged',
+  );
   assert.deepEqual(skippedThemes({}).sort(), cultural, 'untouched: only the tagged ones are off');
   assert.deepEqual(
     skippedThemes({ diwali: true, halloween: false }).sort(),
@@ -173,12 +177,15 @@ test('every theme follows the LED rules, keeps Clawd and his feet where they alw
     }
   }
   assert.deepEqual(Object.keys(THEMES).sort(), [
+    'birthday',
     'chinesenewyear',
     'christmas',
     'diwali',
     'easter',
     'eid',
     'halloween',
+    'hanukkah',
+    'holi',
     'newyear',
     'ramadan',
     'valentines',
@@ -232,8 +239,8 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   const path = join(dir, 'nested', 'settings.json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   assert.equal(DEFAULT_SETTINGS.themes, false);
-  saveSettings(path, { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false } });
-  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false } });
+  saveSettings(path, { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false }, birthday: '02-29' });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false }, birthday: '02-29' });
   if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o600);
   writeFileSync(path, '{not json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
@@ -242,13 +249,21 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   writeFileSync(path, '[true]');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   writeFileSync(path, '{"themes":true,"pin":"../x","choices":{}}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {} });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {}, birthday: null });
   writeFileSync(path, '{"themes":true,"choices":{"easter":true,"eid":"yes","../x":true,"halloween":false}}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: { easter: true, halloween: false } }, 'junk dropped');
+  assert.deepEqual(
+    loadSettings(path),
+    { themes: true, pin: null, choices: { easter: true, halloween: false }, birthday: null },
+    'junk dropped',
+  );
   writeFileSync(path, '{"themes":true}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {} }, 'Christmas is on by default anyway');
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {}, birthday: null }, 'Christmas is on by default anyway');
+  writeFileSync(path, '{"themes":true,"choices":{},"birthday":"02-30"}');
+  assert.equal(loadSettings(path).birthday, null, 'not a real day');
+  writeFileSync(path, '{"themes":true,"choices":{},"birthday":"02-29"}');
+  assert.equal(loadSettings(path).birthday, '02-29', 'a leap-day birthday is a real day');
   writeFileSync(path, '{"themes":false}');
-  assert.deepEqual(loadSettings(path), { themes: false, pin: null, choices: {} });
+  assert.deepEqual(loadSettings(path), { themes: false, pin: null, choices: {}, birthday: null });
 });
 
 test('the scheduler finds loop boundaries in a swapped set without touching its options', () => {
