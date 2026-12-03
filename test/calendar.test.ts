@@ -130,7 +130,7 @@ test('ThemePicker.info: label and next theme for the menu bar', () => {
   assert.equal(list.length, Object.keys(THEMES).length);
   assert.deepEqual(
     list[0],
-    { name: 'christmas', label: 'Christmas', on: true, tags: ['cultural'], from: '2026-12-03', to: '2026-12-26' },
+    { name: 'christmas', label: 'Christmas', on: true, tags: [], from: '2026-12-03', to: '2026-12-26' },
     'a current run starts today',
   );
   assert.deepEqual(

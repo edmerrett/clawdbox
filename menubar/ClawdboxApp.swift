@@ -47,8 +47,6 @@ struct DaemonState: Decodable {
             let name: String
             let label: String
             let on: Bool
-            /// "cultural" for a religious or cultural festival: off until ticked.
-            let tags: [String]?
             /// Its current or next run, as local days ("2027-03-26").
             let from: String?
             let to: String?
@@ -881,22 +879,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             note.isEnabled = false
             chooseThemesMenu.addItem(note)
             chooseThemesMenu.addItem(.separator())
-            let isCultural = { (t: DaemonState.Themes.Entry) in t.tags?.contains("cultural") == true }
-            let addItem = { (t: DaemonState.Themes.Entry) in
-                let it = NSMenuItem(title: self.themeTitle(t), action: #selector(self.toggleTheme(_:)), keyEquivalent: "")
+            for t in list {
+                let it = NSMenuItem(title: themeTitle(t), action: #selector(toggleTheme(_:)), keyEquivalent: "")
                 it.target = self
                 it.representedObject = t.name
                 it.state = t.on ? .on : .off
-                self.chooseThemesMenu.addItem(it)
-            }
-            list.filter { !isCultural($0) }.forEach(addItem)
-            let cultural = list.filter(isCultural)
-            if !cultural.isEmpty {
-                chooseThemesMenu.addItem(.separator())
-                let header = NSMenuItem(title: "Religious & Cultural (off until ticked)", action: nil, keyEquivalent: "")
-                header.isEnabled = false
-                chooseThemesMenu.addItem(header)
-                cultural.forEach(addItem)
+                chooseThemesMenu.addItem(it)
             }
         }
     }

@@ -556,9 +556,7 @@ function cmdThemeList(): void {
     console.log(
       `  [${t.on ? 'x' : ' '}] ${t.name.padEnd(15)} ${t.label.padEnd(17)} ${t.from && t.to ? span(t.from, t.to) : '(not in the next year)'}`,
     );
-  info.list.filter((t) => !t.tags.includes('cultural')).forEach(row);
-  console.log('Religious and cultural festivals (off until you tick them):');
-  info.list.filter((t) => t.tags.includes('cultural')).forEach(row);
+  info.list.forEach(row);
   console.log('clawdbox themes enable <theme> / disable <theme> to choose');
 }
 

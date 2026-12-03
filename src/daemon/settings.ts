@@ -49,11 +49,7 @@ export function loadSettings(path: string): Settings {
 
 function readChoices(o: Record<string, unknown>): Record<string, boolean> {
   const raw = o.choices;
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    // Settings from before Choose Themes: themes on meant Christmas on (it was the only theme), so
-    // keep it on rather than have it vanish in an update; the other festivals start off as for anyone.
-    return o.themes === true && !('choices' in o) ? { christmas: true } : {};
-  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
   const out: Record<string, boolean> = {};
   for (const [k, v] of Object.entries(raw).slice(0, 64)) if (THEME_NAME.test(k) && typeof v === 'boolean') out[k] = v;
   return out;

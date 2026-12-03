@@ -122,7 +122,7 @@ test('religious and cultural festivals are tagged and start off; the rest start 
   const cultural = Object.values(THEMES)
     .filter((t) => t.tags.includes('cultural'))
     .map((t) => t.name);
-  assert.deepEqual(cultural.sort(), ['chinesenewyear', 'christmas', 'diwali', 'easter', 'eid', 'ramadan']);
+  assert.deepEqual(cultural.sort(), ['chinesenewyear', 'diwali', 'easter', 'eid', 'ramadan'], 'Christmas is Santa: not tagged');
   assert.deepEqual(skippedThemes({}).sort(), cultural, 'untouched: only the tagged ones are off');
   assert.deepEqual(
     skippedThemes({ diwali: true, halloween: false }).sort(),
@@ -245,9 +245,8 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {} });
   writeFileSync(path, '{"themes":true,"choices":{"easter":true,"eid":"yes","../x":true,"halloween":false}}');
   assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: { easter: true, halloween: false } }, 'junk dropped');
-  // from before Choose Themes, "themes on" meant Christmas: it stays on through the update
   writeFileSync(path, '{"themes":true}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: { christmas: true } });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {} }, 'Christmas is on by default anyway');
   writeFileSync(path, '{"themes":false}');
   assert.deepEqual(loadSettings(path), { themes: false, pin: null, choices: {} });
 });

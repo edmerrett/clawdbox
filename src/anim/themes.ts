@@ -12,7 +12,8 @@ import { CalendarRule, DEFAULT_CALENDAR, themeOn } from './calendar.js';
 
 /**
  * `cultural`: a religious or cultural festival. Not everyone keeps it, so it is off until the user
- * ticks it (menu bar → Choose Themes); untagged themes are on until unticked.
+ * ticks it (menu bar → Choose Themes); untagged themes are on until unticked. The tag only sets that
+ * default: the menu lists every theme together.
  */
 export type ThemeTag = 'cultural';
 
@@ -785,7 +786,7 @@ const CULTURAL: readonly ThemeTag[] = ['cultural'];
 
 /** Every theme, in the order the menu and docs list them. */
 export const THEMES: Record<string, Theme> = {
-  christmas: idleTheme('christmas', 'Christmas', christmasIdle, CULTURAL),
+  christmas: idleTheme('christmas', 'Christmas', christmasIdle), // Santa and a tree: not tagged
   newyear: idleTheme('newyear', 'Happy New Year', newYearIdle),
   valentines: idleTheme('valentines', "Valentine's Day", valentinesIdle),
   easter: idleTheme('easter', 'Easter', easterIdle, CULTURAL),
