@@ -104,7 +104,7 @@ Code mod below always shows the standard idle.)
 | Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
 | Holi | the bonfire night, the day of colours and the day after | covered in colour as clouds of powder burst on him, then shakes it off |
 | Hanukkah | the eight nights, from the eve of 25 Kislev | under a menorah whose candles are lit one by one, a dreidel spinning |
-| Birthday | the day you set | in a party hat by a cake; blows out the candles, and confetti bursts |
+| Birthday | the day you set | in a party hat by a cake under bunting; blows out the candles, and confetti bursts |
 | Chinese New Year | New Year's Eve and the first week | under swaying red lanterns; a string of firecrackers bangs one by one and he winces at each |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
 | Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | jumping for joy under swinging bunting and a crescent and star, confetti falling |

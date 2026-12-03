@@ -580,11 +580,11 @@ const CONFETTI: Rgb[] = [GOLD, [0x20, 0xd0, 0x60], PINK, [0x40, 0xc0, 0xff], WHI
 const EID_CRESCENT = ['.MM', 'M..', 'M..', 'M..', '.MM'];
 
 /** Bunting across the top: a string on row 0, flags hanging from it, their tips swinging. */
-function bunting(c: Canvas, i: number) {
+function bunting(c: Canvas, i: number, flags: readonly Rgb[] = FLAGS) {
   c.rect(0, 0, 16, 1, STRING);
   for (let f = 0; f < 5; f++) {
     const x = 1 + f * 3;
-    const col = FLAGS[f % FLAGS.length];
+    const col = flags[f % flags.length];
     c.rect(x, 1, 2, 1, col);
     c.set(x + ((i + f) % 4 < 2 ? 0 : 1), 2, col);
   }
@@ -991,22 +991,10 @@ export function holiIdle(): Anim {
 const ICING: Rgb = [0xff, 0xf0, 0xf0];
 const SPONGE: Rgb = [0xff, 0x70, 0xb0];
 const PLATE: Rgb = [0xa0, 0xa0, 0xb0];
-const BALLOONS: [number, Rgb][] = [
-  [1, [0xff, 0x20, 0x40]],
-  [8, [0x30, 0x90, 0xff]],
-];
+/** Party bunting for the birthday: a different colour on every flag. */
+const PARTY_FLAGS: Rgb[] = [[0xff, 0x20, 0x40], GOLD, [0x30, 0xd0, 0x60], [0x30, 0x90, 0xff], [0xff, 0x60, 0xd0]];
 /** The cake at columns 11-15: icing with a drip, pink sponge, a plate; two candles on top. */
 const CAKE = ['WWWWW', 'PWPPW', 'PPPPP', 'PPPPP'];
-
-/** Balloons bobbing up and down, strings hanging. */
-function balloons(c: Canvas, i: number) {
-  BALLOONS.forEach(([x, col], k) => {
-    const y = (i + k) % 4 < 2 ? 0 : 1;
-    c.rect(x, y, 2, 2, col);
-    c.set(x + 1, y + 2, PLATE);
-    c.set(x + 1, y + 3, PLATE);
-  });
-}
 
 /** The cake, its candles lit (flames flickering), blown (leaning, `blown`), or out (smoke rising). */
 function cake(c: Canvas, flames: 'lit' | 'blown' | 'out', i: number) {
@@ -1022,7 +1010,7 @@ function cake(c: Canvas, flames: 'lit' | 'blown' | 'out', i: number) {
 }
 
 /**
- * Clawd in a party hat beside a birthday cake, balloons bobbing: he takes a deep breath, blows the
+ * Clawd in a party hat beside a birthday cake, bunting swinging overhead: he takes a deep breath, blows the
  * candles out, and confetti bursts all over; then the candles are lit again.
  */
 export function birthdayIdle(): Anim {
@@ -1037,25 +1025,25 @@ export function birthdayIdle(): Anim {
     [15, 1, GULAL[1]],
   ];
   const steps: [number, (c: Canvas) => void][] = [];
-  for (let i = 0; i < 4; i++) steps.push([250, (c) => (balloons(c, i), partyClawd(c, 0), cake(c, 'lit', i))]);
+  for (let i = 0; i < 4; i++) steps.push([250, (c) => (bunting(c, i, PARTY_FLAGS), partyClawd(c, 0), cake(c, 'lit', i))]);
   // a deep breath...
-  steps.push([450, (c) => (balloons(c, 0), partyClawd(c, 0, CLAWD_BLINK), cake(c, 'lit', 0))]);
+  steps.push([450, (c) => (bunting(c, 0, PARTY_FLAGS), partyClawd(c, 0, CLAWD_BLINK), cake(c, 'lit', 0))]);
   // ...and blow
-  steps.push([200, (c) => (balloons(c, 1), partyClawd(c, 0), cake(c, 'blown', 0), c.set(12, 7, WHITE), c.set(13, 6, WHITE))]);
-  steps.push([300, (c) => (balloons(c, 1), partyClawd(c, 0), cake(c, 'out', 0))]);
+  steps.push([200, (c) => (bunting(c, 1, PARTY_FLAGS), partyClawd(c, 0), cake(c, 'blown', 0), c.set(12, 7, WHITE), c.set(13, 6, WHITE))]);
+  steps.push([300, (c) => (bunting(c, 1, PARTY_FLAGS), partyClawd(c, 0), cake(c, 'out', 0))]);
   // hooray: confetti everywhere, drifting down
   for (let f = 0; f < 4; f++) {
     steps.push([
       f === 0 ? 200 : 260,
       (c) => {
-        for (const [x, y, col] of confetti) c.set(x + (f % 2), y + f * 2, col);
-        balloons(c, 2 + f);
+        for (const [x, y, col] of confetti) c.set(x + (f % 2), y + 2 + f * 2, col); // below the bunting
+        bunting(c, 2 + f, PARTY_FLAGS);
         partyClawd(c, 0, f === 1 ? CLAWD_BLINK : CLAWD);
         cake(c, 'out', f + 1);
       },
     ]);
   }
-  steps.push([400, (c) => (balloons(c, 2), partyClawd(c, 0), cake(c, 'out', 3))]);
+  steps.push([400, (c) => (bunting(c, 2, PARTY_FLAGS), partyClawd(c, 0), cake(c, 'out', 3))]);
   return story(steps);
 }
 
