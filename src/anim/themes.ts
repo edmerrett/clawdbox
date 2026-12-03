@@ -10,11 +10,19 @@ import { Anim, Rgb, State } from './types.js';
 import { Canvas, BLACK } from './canvas.js';
 import { CalendarRule, DEFAULT_CALENDAR, themeOn } from './calendar.js';
 
+/**
+ * `cultural`: a religious or cultural festival. Not everyone keeps it, so it is off until the user
+ * ticks it (menu bar → Choose Themes); untagged themes are on until unticked.
+ */
+export type ThemeTag = 'cultural';
+
 export interface Theme {
   /** Stable id, used in settings and /state. */
   name: string;
   /** Shown in the menu bar. */
   label: string;
+  /** See ThemeTag. */
+  tags: readonly ThemeTag[];
   /** The states this theme redraws. */
   sprites(): Partial<Record<State, Anim>>;
 }
@@ -767,20 +775,39 @@ export function chineseNewYearIdle(): Anim {
 
 /* ---------- the registry ---------- */
 
-const idleTheme = (name: string, label: string, draw: () => Anim): Theme => ({ name, label, sprites: () => ({ idle: draw() }) });
+const idleTheme = (name: string, label: string, draw: () => Anim, tags: readonly ThemeTag[] = []): Theme => ({
+  name,
+  label,
+  tags,
+  sprites: () => ({ idle: draw() }),
+});
+const CULTURAL: readonly ThemeTag[] = ['cultural'];
 
 /** Every theme, in the order the menu and docs list them. */
 export const THEMES: Record<string, Theme> = {
-  christmas: idleTheme('christmas', 'Christmas', christmasIdle),
+  christmas: idleTheme('christmas', 'Christmas', christmasIdle, CULTURAL),
   newyear: idleTheme('newyear', 'Happy New Year', newYearIdle),
   valentines: idleTheme('valentines', "Valentine's Day", valentinesIdle),
-  easter: idleTheme('easter', 'Easter', easterIdle),
-  ramadan: idleTheme('ramadan', 'Ramadan', ramadanIdle),
-  eid: idleTheme('eid', 'Eid', eidIdle),
-  diwali: idleTheme('diwali', 'Diwali', diwaliIdle),
-  chinesenewyear: idleTheme('chinesenewyear', 'Chinese New Year', chineseNewYearIdle),
+  easter: idleTheme('easter', 'Easter', easterIdle, CULTURAL),
+  ramadan: idleTheme('ramadan', 'Ramadan', ramadanIdle, CULTURAL),
+  eid: idleTheme('eid', 'Eid', eidIdle, CULTURAL),
+  diwali: idleTheme('diwali', 'Diwali', diwaliIdle, CULTURAL),
+  chinesenewyear: idleTheme('chinesenewyear', 'Chinese New Year', chineseNewYearIdle, CULTURAL),
   halloween: idleTheme('halloween', 'Halloween', halloweenIdle),
 };
+
+/** Whether a theme is on by default: everything but the religious and cultural festivals. */
+export const onByDefault = (t: Theme) => !t.tags.includes('cultural');
+
+/**
+ * The themes to pass over, from the user's explicit choices (theme -> on/off); a theme they have
+ * not touched follows its default, so one added in a later release starts the right way.
+ */
+export function skippedThemes(choices: Readonly<Record<string, boolean>>): string[] {
+  return Object.values(THEMES)
+    .filter((t) => !(Object.hasOwn(choices, t.name) ? choices[t.name] : onByDefault(t)))
+    .map((t) => t.name);
+}
 
 /**
  * The theme in season on the local date of `now`, per `calendar` (see calendar.ts), or null

@@ -38,7 +38,7 @@ import { Device } from './daemon/device.js';
 import { BleDisplay, BleMode, resolvePython } from './daemon/ble-display.js';
 import { Display } from './daemon/display.js';
 import { loadAnimSet } from './anim/load.js';
-import { THEMES } from './anim/themes.js';
+import { THEMES, skippedThemes } from './anim/themes.js';
 import { defaultCalendarPath } from './anim/calendar.js';
 import { ThemePicker } from './daemon/theme-picker.js';
 import { defaultSettingsPath, loadSettings } from './daemon/settings.js';
@@ -529,7 +529,7 @@ function cmdThemeCalendar(yearArg: string | undefined): void {
   const year = yearArg ? parseInt(yearArg, 10) : new Date().getFullYear();
   if (!Number.isInteger(year) || year < 1970 || year > 2200) throw new UsageError('themes calendar takes a year, e.g. 2027');
   const picker = new ThemePicker(defaultCalendarPath(), (m) => console.error(m));
-  const { skip } = loadSettings(defaultSettingsPath());
+  const skip = skippedThemes(loadSettings(defaultSettingsPath()).choices);
   const spans = picker.year(year, skip);
   const info = picker.info(new Date(), { themes: true, pin: null, skip });
   console.log(
@@ -537,7 +537,7 @@ function cmdThemeCalendar(yearArg: string | undefined): void {
   );
   for (const s of spans) console.log(`  ${s.label.padEnd(16)} ${span(s.from, s.to)}`);
   if (!spans.length) console.log('  (nothing)');
-  if (skip.length) console.log(`Skipped: ${skip.map((n) => THEMES[n]?.label ?? n).join(', ')} (clawdbox themes enable <theme>)`);
+  if (skip.length) console.log(`Not shown: ${skip.map((n) => THEMES[n]?.label ?? n).join(', ')} (clawdbox themes enable <theme>)`);
 }
 
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -546,14 +546,20 @@ const span = (from: string, to: string) => (from === to ? dayLabel(from) : `${da
 /** Every theme, ticked if wanted, with its next dates (what the menu bar's Choose Themes shows). */
 function cmdThemeList(): void {
   const settings = loadSettings(defaultSettingsPath());
-  const info = new ThemePicker(defaultCalendarPath()).info(new Date(), settings);
+  const info = new ThemePicker(defaultCalendarPath()).info(new Date(), {
+    themes: settings.themes,
+    pin: settings.pin,
+    skip: skippedThemes(settings.choices),
+  });
   console.log(`Themes are ${settings.themes ? 'on' : 'off'}${info.theme ? `, showing ${THEMES[info.theme].label}` : ''}:`);
-  for (const t of info.list) {
+  const row = (t: (typeof info.list)[0]) =>
     console.log(
-      `  [${t.on ? 'x' : ' '}] ${t.name.padEnd(11)} ${t.label.padEnd(16)} ${t.from && t.to ? span(t.from, t.to) : '(not in the next year)'}`,
+      `  [${t.on ? 'x' : ' '}] ${t.name.padEnd(15)} ${t.label.padEnd(17)} ${t.from && t.to ? span(t.from, t.to) : '(not in the next year)'}`,
     );
-  }
-  console.log('clawdbox themes disable <theme> / enable <theme> to choose');
+  info.list.filter((t) => !t.tags.includes('cultural')).forEach(row);
+  console.log('Religious and cultural festivals (off until you tick them):');
+  info.list.filter((t) => t.tags.includes('cultural')).forEach(row);
+  console.log('clawdbox themes enable <theme> / disable <theme> to choose');
 }
 
 async function cmdShow(cfg: DaemonConfig, state: string | undefined, hold: boolean): Promise<void> {

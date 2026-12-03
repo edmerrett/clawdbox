@@ -11,6 +11,8 @@ import {
   christmasIdle,
   easterIdle,
   newYearIdle,
+  onByDefault,
+  skippedThemes,
   valentinesIdle,
   withTheme,
 } from '../src/anim/themes.js';
@@ -116,6 +118,20 @@ test("the stories: Valentine's heart grows and bursts, Easter's chick hatches, t
   assert.equal(left.at(-1), 0, 'until none are left');
 });
 
+test('religious and cultural festivals are tagged and start off; the rest start on; choices override either way', () => {
+  const cultural = Object.values(THEMES)
+    .filter((t) => t.tags.includes('cultural'))
+    .map((t) => t.name);
+  assert.deepEqual(cultural.sort(), ['chinesenewyear', 'christmas', 'diwali', 'easter', 'eid', 'ramadan']);
+  assert.deepEqual(skippedThemes({}).sort(), cultural, 'untouched: only the tagged ones are off');
+  assert.deepEqual(
+    skippedThemes({ diwali: true, halloween: false }).sort(),
+    [...cultural.filter((n) => n !== 'diwali'), 'halloween'].sort(),
+  );
+  assert.deepEqual(skippedThemes({ nosuchtheme: true }).sort(), cultural, 'unknown names are ignored');
+  for (const t of Object.values(THEMES)) assert.equal(onByDefault(t), !cultural.includes(t.name));
+});
+
 test('withTheme overrides only what the theme draws and leaves the base set alone', () => {
   const base = clawdSprites();
   const themed = withTheme(base, THEMES.christmas);
@@ -216,8 +232,8 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   const path = join(dir, 'nested', 'settings.json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   assert.equal(DEFAULT_SETTINGS.themes, false);
-  saveSettings(path, { themes: true, pin: 'easter', skip: ['ramadan'] });
-  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter', skip: ['ramadan'] });
+  saveSettings(path, { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false } });
+  assert.deepEqual(loadSettings(path), { themes: true, pin: 'easter', choices: { ramadan: true, halloween: false } });
   if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o600);
   writeFileSync(path, '{not json');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
@@ -225,10 +241,15 @@ test('settings: default off, saved privately, read back; junk falls back to the 
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
   writeFileSync(path, '[true]');
   assert.deepEqual(loadSettings(path), DEFAULT_SETTINGS);
-  writeFileSync(path, '{"themes":true,"pin":"../x"}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, skip: [] });
-  writeFileSync(path, '{"themes":true,"skip":["easter",3,"easter","../x","eid"]}');
-  assert.deepEqual(loadSettings(path), { themes: true, pin: null, skip: ['easter', 'eid'] }, 'junk and repeats dropped');
+  writeFileSync(path, '{"themes":true,"pin":"../x","choices":{}}');
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: {} });
+  writeFileSync(path, '{"themes":true,"choices":{"easter":true,"eid":"yes","../x":true,"halloween":false}}');
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: { easter: true, halloween: false } }, 'junk dropped');
+  // from before Choose Themes, "themes on" meant Christmas: it stays on through the update
+  writeFileSync(path, '{"themes":true}');
+  assert.deepEqual(loadSettings(path), { themes: true, pin: null, choices: { christmas: true } });
+  writeFileSync(path, '{"themes":false}');
+  assert.deepEqual(loadSettings(path), { themes: false, pin: null, choices: {} });
 });
 
 test('the scheduler finds loop boundaries in a swapped set without touching its options', () => {

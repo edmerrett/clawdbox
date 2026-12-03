@@ -14,7 +14,7 @@ import { DEFAULT_SCHEDULER, Scheduler } from './scheduler.js';
 import { ThemeChange, startServers } from './server.js';
 import { UpdateChecker } from './update-check.js';
 import { readFileSync } from 'node:fs';
-import { Theme, withTheme } from '../anim/themes.js';
+import { Theme, skippedThemes, withTheme } from '../anim/themes.js';
 import { defaultCalendarPath } from '../anim/calendar.js';
 import { ThemePicker } from './theme-picker.js';
 import { defaultSettingsPath, loadSettings, saveSettings } from './settings.js';
@@ -121,7 +121,9 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   const settings = loadSettings(settingsPath);
   const picker = new ThemePicker(cfg.calendarPath ?? defaultCalendarPath(), log);
   /** The theme the panel's set was drawn with (null: none). */
-  let theme: Theme | null = picker.pick(new Date(), settings);
+  /** What the picker needs from the settings: on/off, a pin, and the themes to pass over. */
+  const choice = () => ({ themes: settings.themes, pin: settings.pin, skip: skippedThemes(settings.choices) });
+  let theme: Theme | null = picker.pick(new Date(), choice());
   /** What the panel plays: the base set, with the theme in season laid over it while themes are on. */
   let anims = withTheme(base, theme);
   const describe = () =>
@@ -171,10 +173,10 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
   });
   /** Push the current state again (its art changed) at the next tick. */
   let reshow = false;
-  const themesInfo = () => picker.info(new Date(), settings);
+  const themesInfo = () => picker.info(new Date(), choice());
   /** Swap the panel's set if the theme due now (switch, pin, date, calendar file) is not the one it has. */
   const retheme = () => {
-    const due = picker.pick(new Date(), settings);
+    const due = picker.pick(new Date(), choice());
     if (due === theme) return;
     theme = due;
     const before = anims;
@@ -186,17 +188,16 @@ export async function runDaemon(cfg: DaemonConfig): Promise<void> {
     log(`themes ${describe()}`);
   };
   const setThemes = (change: ThemeChange) => {
-    let skip = settings.skip;
-    if (change.want) {
-      const { theme: t, on } = change.want;
-      skip = on ? skip.filter((n) => n !== t) : skip.includes(t) ? skip : [...skip, t];
+    let choices = settings.choices;
+    if (change.want && choices[change.want.theme] !== change.want.on) {
+      choices = { ...choices, [change.want.theme]: change.want.on };
     }
     const next = {
       themes: change.enabled ?? settings.themes,
       pin: change.pin === undefined ? settings.pin : change.pin,
-      skip,
+      choices,
     };
-    if (next.themes !== settings.themes || next.pin !== settings.pin || next.skip !== settings.skip) {
+    if (next.themes !== settings.themes || next.pin !== settings.pin || next.choices !== settings.choices) {
       if (change.want) log(`theme ${change.want.theme} ${change.want.on ? 'wanted' : 'skipped'}`);
       Object.assign(settings, next);
       try {

@@ -14,8 +14,10 @@
   chick; a Diwali diya and sparkler; Chinese New Year firecrackers going off one by one under red lanterns; a Ramadan
   lantern under the crescent moon; Clawd jumping for joy at Eid; and a Halloween jack-o'-lantern.
 - **Choose Themes** in the menu bar: tick the themes you celebrate, untick the rest (also
-  `clawdbox themes list | enable <theme> | disable <theme>` and `POST /themes?theme=<theme>&on=1|0`). An unticked
-  theme is passed over, so an overlapping one (or the standard idle) shows instead. Themes added later arrive ticked.
+  `clawdbox themes list | enable <theme> | disable <theme>` and `POST /themes?theme=<theme>&on=1|0`). Religious and
+  cultural festivals (Christmas, Easter, Diwali, Chinese New Year, Ramadan, Eid) carry a `cultural` tag and start
+  unticked, under their own heading; New Year, Valentine's Day and Halloween start ticked. An unticked theme is passed
+  over, so an overlapping one (or the standard idle) shows instead. If themes were already on, Christmas stays on.
 - A `themes.json` beside settings.json replaces the built-in dates; edits apply within a minute, no restart.
 - `clawdbox themes calendar [year]` lists the dates; `clawdbox themes pin <theme>` previews one out of season and
   `clawdbox themes auto` goes back to the calendar (also `POST /themes?pin=<theme>|auto`).

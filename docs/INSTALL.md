@@ -49,8 +49,8 @@ Enable Themes, Restart Daemon, Show Logs and, when a newer release exists, Insta
 (ticked) whatever the hooks say, until you pick Release or the same state again. The Enable Themes switch swaps the standard idle view for
 seasonal art picked by the date (Christmas, New Year, Valentine's, Easter, Ramadan, Eid, Halloween); the daemon
 remembers it across restarts and updates (`clawdbox themes on|off` does the same from Terminal, and
-`clawdbox themes calendar` lists the dates). Choose Themes, under it, ticks the themes you want; unticked ones are
-skipped (`clawdbox themes list|enable|disable`). Quit stops the daemon too, until the
+`clawdbox themes calendar` lists the dates). Choose Themes, under it, ticks the themes you want (religious and
+cultural festivals start unticked); unticked ones are skipped (`clawdbox themes list|enable|disable`). Quit stops the daemon too, until the
 next login.
 
 `~/Applications/Clawdbox.app/Contents/MacOS/Clawdbox --check` prints what the menu bar would show. Without the Xcode

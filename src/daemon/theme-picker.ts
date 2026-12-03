@@ -24,6 +24,8 @@ export interface ThemeEntry {
   label: string;
   /** Shown when in season (not skipped). */
   on: boolean;
+  /** "cultural" for a religious or cultural festival: off until the user ticks it. */
+  tags: string[];
   /** Its next (or current) run in the calendar, as local days; absent if not in the next year. */
   from?: string;
   to?: string;
@@ -118,7 +120,13 @@ export class ThemePicker {
       label: (theme ?? inSeason)?.label ?? next?.label ?? THEMES.christmas.label,
       pinned: c.themes && c.pin && Object.hasOwn(THEMES, c.pin) ? c.pin : null,
       next,
-      list: Object.values(THEMES).map((t) => ({ name: t.name, label: t.label, on: !c.skip.includes(t.name), ...runs.get(t.name) })),
+      list: Object.values(THEMES).map((t) => ({
+        name: t.name,
+        label: t.label,
+        on: !c.skip.includes(t.name),
+        tags: [...t.tags],
+        ...runs.get(t.name),
+      })),
       calendar: this.source,
       ...(this.errors.length && { calendarErrors: this.errors }),
     };

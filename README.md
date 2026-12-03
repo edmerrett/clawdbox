@@ -115,10 +115,12 @@ midnight, local time, and the daemon checks the clock every minute, so a theme a
 `clawdbox themes calendar [year]` lists the dates.
 
 **Pick the ones you celebrate.** Not everyone marks every one of these, so under the switch, **Choose Themes** lists
-each theme with its next dates; untick any you'd rather not see (`clawdbox themes disable easter` /
-`enable easter`, or `clawdbox themes list`, from Terminal). An unticked theme is simply passed over: if another one
-overlaps it, that one shows, otherwise the standard idle does. New themes in later releases arrive ticked, so you can
-untick those too.
+each theme with its next dates. New Year, Valentine's Day and Halloween are ticked from the start. The religious and
+cultural festivals (Christmas, Easter, Diwali, Chinese New Year, Ramadan and Eid) are tagged as such and listed under
+their own heading, unticked: tick the ones you keep. (`clawdbox themes list`, `clawdbox themes enable diwali` and
+`disable halloween` do the same from Terminal.) An unticked theme is simply passed over: if another one overlaps it,
+that one shows, otherwise the standard idle does. Only what you tick or untick is remembered, so a theme added in a
+later release starts ticked or unticked by its tag. If you had themes on before this, Christmas stays ticked.
 
 **Your own dates, no update needed.** Put a `themes.json` beside the settings file
 (`~/Library/Application Support/clawdbox/themes.json`) and it replaces the built-in calendar; the daemon picks up every
