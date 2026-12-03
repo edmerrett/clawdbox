@@ -158,6 +158,18 @@ function loop(n: number, ms: number, draw: (c: Canvas, i: number) => void): Anim
   return { name: 'idle', frames };
 }
 
+/** A sequence of [ms, draw] steps on fresh canvases: for themes that tell a little story. */
+function story(steps: readonly (readonly [number, (c: Canvas) => void])[]): Anim {
+  return {
+    name: 'idle',
+    frames: steps.map(([ms, draw]) => {
+      const c = new Canvas();
+      draw(c);
+      return { ms, pixels: c.pixels() };
+    }),
+  };
+}
+
 const GOLD: Rgb = [0xff, 0xc8, 0x20];
 const GOLD_DIM: Rgb = [0x90, 0x70, 0x10];
 const PINK: Rgb = [0xff, 0x60, 0xa0];
@@ -381,70 +393,142 @@ export function newYearIdle(): Anim {
 
 /* ---------- Valentine's Day ---------- */
 
-const HEART_BIG = ['.R.R.', 'RRRRR', 'RRRRR', '.RRR.', '..R..'];
-const HEART_SMALL = ['.....', '.R.R.', '.RRR.', '..R..'];
-const HEART_TINY = ['P.P', '.P.'];
-/** Little hearts drifting up behind Clawd: [x, row at frame 0]; up a row a frame, every 8 rows. */
-const FLOATERS: [number, number][] = [
-  [0, 1],
-  [4, 5],
-  [8, 2],
-  [12, 6],
-];
+const HEART_TINY = ['R.R', 'RRR', '.R.'];
+const HEART_MID = ['.R.R.', 'RRRRR', '.RRR.', '..R..'];
+const HEART_BIG = ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'];
+const HEART_FULL = ['.RRR.RRR.', 'RRRRRRRRR', 'RRRRRRRRR', 'RRRRRRRRR', '.RRRRRRR.', '..RRRRR..', '...RRR...'];
 
-/** Clawd, rosy-cheeked, beside a beating heart while little hearts float up. */
+/** A heart from `art`, centred on column `cx` with its top on row `y`, a white shine near its top left. */
+function heart(c: Canvas, art: readonly string[], cx: number, y: number, col: Rgb = RED) {
+  const x = cx - Math.floor(art[0].length / 2);
+  c.blit(art, x, y, { R: col });
+  if (art.length >= 4) c.set(x + 1, y + 1, WHITE);
+}
+
+/** Clawd, centred, blushing (and happy-eyed when `blink`). */
+function blushingClawd(c: Canvas, blink = false) {
+  clawd(c, 2, CLAWD_TOP, blink);
+  c.set(4, CLAWD_TOP + 1, PINK);
+  c.set(11, CLAWD_TOP + 1, PINK);
+}
+
+/**
+ * Clawd blushes; a little heart pops out of him, rises and grows into a big heart that beats
+ * twice, then bursts into small hearts that float away.
+ */
 export function valentinesIdle(): Anim {
-  // lub-dub, then rest
-  const beat = [true, false, true, false, false, false, false, false];
-  return loop(8, 200, (c, i) => {
-    for (const [x, y0] of FLOATERS) c.blit(HEART_TINY, x, (((y0 - i) % 8) + 8) % 8, { P: PINK_DIM });
-    clawd(c, 0, CLAWD_TOP, i === 5);
-    c.set(2, CLAWD_TOP + 1, PINK); // rosy cheeks
-    c.set(9, CLAWD_TOP + 1, PINK);
-    if (beat[i]) {
-      c.blit(HEART_BIG, 11, 11, { R: RED });
-      c.set(12, 12, PINK); // a shine
-    } else c.blit(HEART_SMALL, 11, 11, { R: RED });
-  });
+  const CX = 8;
+  /** the big heart bursts into three: [centre column, top row, colour] */
+  const three: [number, number, Rgb][] = [
+    [3, 2, PINK],
+    [8, 0, RED],
+    [13, 2, PINK],
+  ];
+  const drift = (c: Canvas, up: number, dim = false) =>
+    three.forEach(([x, y, col]) => heart(c, HEART_MID, x + Math.sign(x - CX) * up, y - up, dim ? PINK_DIM : col));
+  return story([
+    [400, (c) => blushingClawd(c)],
+    [250, (c) => (blushingClawd(c, true), c.set(CX, CLAWD_TOP - 1, PINK))],
+    [250, (c) => (blushingClawd(c), heart(c, HEART_TINY, CX, 3, PINK))],
+    [250, (c) => (blushingClawd(c), heart(c, HEART_MID, CX, 1))],
+    // lub-dub, lub-dub
+    [250, (c) => (blushingClawd(c), heart(c, HEART_FULL, CX, 0))],
+    [180, (c) => (blushingClawd(c), heart(c, HEART_BIG, CX, 0))],
+    [250, (c) => (blushingClawd(c), heart(c, HEART_FULL, CX, 0))],
+    [450, (c) => (blushingClawd(c), heart(c, HEART_BIG, CX, 0))],
+    [250, (c) => (blushingClawd(c, true), heart(c, HEART_FULL, CX, 0))],
+    [180, (c) => (blushingClawd(c, true), heart(c, HEART_BIG, CX, 0))],
+    [250, (c) => (blushingClawd(c), heart(c, HEART_FULL, CX, 0))],
+    // it bursts into three hearts that drift up and away
+    [
+      150,
+      (c) => (
+        blushingClawd(c),
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+          [2, 2],
+          [-2, 2],
+          [2, -2],
+          [-2, -2],
+        ].forEach(([dx, dy]) => c.set(CX + dx, 3 + dy, WHITE))
+      ),
+    ],
+    [300, (c) => (blushingClawd(c), drift(c, 0))],
+    [300, (c) => (blushingClawd(c, true), drift(c, 1))],
+    [300, (c) => (blushingClawd(c), drift(c, 2, true))],
+    [400, (c) => blushingClawd(c)],
+  ]);
 }
 
 /* ---------- Easter ---------- */
 
 const EAR_W: Rgb = [0xf0, 0xf0, 0xf0];
 const EAR_PINK: Rgb = [0xff, 0x90, 0xb0];
-/** Bunny ears over Clawd's head (he stands at x 0); `flop` bends the right one over. */
+/** Bunny ears over Clawd's head (he stands at x 0); in the twitch the right one's tip leans out. */
 const EARS = ['...WW..WW...', '...WP..PW...', '...WP..PW...', '...WW..WW...'];
-const EARS_FLOP = ['...WW....WW.', '...WP...PW..', '...WP..PW...', '...WW..WW...'];
+const EARS_TWITCH = ['...WW...WW..', '...WP..PW...', '...WP..PW...', '...WW..WW...'];
 const EGG_PAL: Record<string, Rgb> = {
   B: [0x40, 0x80, 0xff],
-  W: [0xf0, 0xf0, 0xf0],
-  P: PINK,
   Y: GOLD,
-  C: [0xff, 0x80, 0x10], // the chick's beak
+  P: PINK,
+  W: WHITE,
   K: BLACK,
+  C: [0xff, 0x80, 0x10], // the chick's beak
+  H: [0xff, 0xe0, 0x30], // the chick
 };
-/** The egg at columns 12-15, rows 10-14: still, rocking, then hatched with a chick. */
-const EGG = ['.BB.', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
-const EGG_LEFT = ['BB..', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
-const EGG_RIGHT = ['..BB', 'BPPB', 'WBBW', 'BPPB', '.BB.'];
-const EGG_HATCHED = ['.YY.', 'YKYC', 'WYYW', 'BPPB', '.BB.'];
+/** A big painted egg at columns 12-15, rows 8-14. */
+const EGG_TOP = ['.BB.', 'BPPB', 'BBBB'];
+const EGG_BOTTOM = ['YBYB', 'BBBB', 'BPPB', '.BB.'];
+/** Crack lines across the middle, once it starts to hatch. */
+const CRACK = ['W.W.', '.W.W'];
 
-/** Clawd in bunny ears on the grass; one egg rocks, cracks, and a chick pops out. */
+/** The egg, its top tipped `tilt` columns (-1, 0, 1) and lifted `lift` rows; `top` false once it has flown. */
+function egg(c: Canvas, o: { tilt?: number; lift?: number; top?: boolean; cracked?: boolean }) {
+  c.blit(EGG_BOTTOM, 12, 11, EGG_PAL);
+  if (o.cracked) c.blit(CRACK, 12, 10 - (o.lift ?? 0) + 1 - 1, EGG_PAL);
+  if (o.top !== false) c.blit(EGG_TOP, 12 + (o.tilt ?? 0), 8 - (o.lift ?? 0), EGG_PAL);
+}
+
+/** The chick standing in the bottom half of its shell, `up` rows higher, beak open when `cheep`. */
+function chick(c: Canvas, up = 0, cheep = false) {
+  c.blit(['.HH.', 'HKHC', '.HH' + (cheep ? 'C' : '.'), 'HHHH'], 12, 8 - up, EGG_PAL);
+  c.blit(['W.W.', 'BBBB', 'BPPB', '.BB.'], 12, 11, EGG_PAL);
+}
+
+/** The grass, the sun, and Clawd in bunny ears. */
+function easterScene(c: Canvas, o: { blink?: boolean; twitch?: boolean } = {}) {
+  c.rect(14, 0, 2, 2, GOLD);
+  c.set(13, 0, GOLD_DIM);
+  c.set(15, 2, GOLD_DIM);
+  c.rect(0, 15, 16, 1, GRASS);
+  c.set(0, 14, GRASS);
+  c.set(11, 14, GRASS);
+  clawd(c, 0, CLAWD_TOP, o.blink);
+  c.blit(o.twitch ? EARS_TWITCH : EARS, 0, CLAWD_TOP - 4, { W: EAR_W, P: EAR_PINK });
+}
+
+/** Clawd in bunny ears beside a painted egg: it rocks, cracks, its top flies off and a chick pops out to cheep. */
 export function easterIdle(): Anim {
-  const eggs = [EGG, EGG_LEFT, EGG, EGG_RIGHT, EGG, EGG_LEFT, EGG_HATCHED, EGG_HATCHED];
-  return loop(8, 250, (c, i) => {
-    // a little sun, its rays twinkling
-    c.rect(14, 0, 2, 2, GOLD);
-    c.set(i % 2 ? 13 : 12, i % 2 ? 0 : 1, GOLD_DIM);
-    c.set(i % 2 ? 14 : 15, i % 2 ? 3 : 2, GOLD_DIM);
-    c.rect(0, 15, 16, 1, GRASS);
-    c.set(11, 14, GRASS);
-    c.set(15, 14, GRASS);
-    c.set(0, 14, GRASS);
-    clawd(c, 0, CLAWD_TOP, i === 4);
-    c.blit(i === 6 || i === 7 ? EARS_FLOP : EARS, 0, CLAWD_TOP - 4, { W: EAR_W, P: EAR_PINK });
-    c.blit(eggs[i], 12, 10, EGG_PAL);
-  });
+  return story([
+    [500, (c) => (easterScene(c), egg(c, {}))],
+    [200, (c) => (easterScene(c), egg(c, { tilt: -1 }))],
+    [200, (c) => (easterScene(c), egg(c, {}))],
+    [200, (c) => (easterScene(c), egg(c, { tilt: 1 }))],
+    [400, (c) => (easterScene(c, { twitch: true }), egg(c, { cracked: true }))],
+    [200, (c) => (easterScene(c, { twitch: true }), egg(c, { tilt: -1, cracked: true }))],
+    [200, (c) => (easterScene(c), egg(c, { tilt: 1, cracked: true }))],
+    // pop! the top flies off and the chick is there
+    [200, (c) => (easterScene(c, { blink: true }), chick(c), c.blit(EGG_TOP, 13, 4, EGG_PAL))],
+    [200, (c) => (easterScene(c), chick(c), c.blit(['BB', 'BB'], 14, 2, EGG_PAL))],
+    [300, (c) => (easterScene(c), chick(c, 0, true))],
+    [250, (c) => (easterScene(c), chick(c, 1))],
+    [300, (c) => (easterScene(c, { twitch: true }), chick(c, 0, true))],
+    [250, (c) => (easterScene(c), chick(c, 1, true))],
+    [600, (c) => (easterScene(c, { blink: true }), chick(c))],
+  ]);
 }
 
 /* ---------- Ramadan ---------- */
@@ -482,7 +566,9 @@ export function ramadanIdle(): Anim {
 
 const FLAGS: Rgb[] = [[0x20, 0xb0, 0x50], GOLD, [0xf0, 0xf0, 0xf0]];
 const STRING: Rgb = [0x80, 0x60, 0x20];
-const BOX: Rgb = [0x20, 0xa0, 0x60];
+const CONFETTI: Rgb[] = [GOLD, [0x20, 0xd0, 0x60], PINK, [0x40, 0xc0, 0xff], WHITE];
+/** A crescent at columns 12-14, rows 4-8 (clear of the bunting), opening to the right; its star twinkles just clear of it. */
+const EID_CRESCENT = ['.MM', 'M..', 'M..', 'M..', '.MM'];
 
 /** Bunting across the top: a string on row 0, flags hanging from it, their tips swinging. */
 function bunting(c: Canvas, i: number) {
@@ -495,27 +581,26 @@ function bunting(c: Canvas, i: number) {
   }
 }
 
-/** Clawd hopping for joy under bunting, a crescent and star and a present beside him. */
+/** Clawd jumping for joy under swinging bunting and a crescent and star, confetti falling. */
 export function eidIdle(): Anim {
-  const hop = [0, 0, 1, 1, 0, 0, 0, 0];
-  const sparkle = [
-    [11, 9],
-    [14, 9],
-    [12, 5],
-    [10, 11],
+  // two jumps then a breather: how high he is in each frame
+  const hop = [0, 1, 2, 1, 0, 1, 2, 1, 0, 0, 0, 0];
+  /** confetti as [x, row at frame 0, colour]; it falls a row a frame and wraps every 12 rows (rows 3-14) */
+  const bits: [number, number, number][] = [
+    [1, 0, 0],
+    [4, 5, 1],
+    [7, 9, 2],
+    [9, 2, 3],
+    [12, 10, 4],
+    [3, 7, 3],
+    [14, 1, 2],
   ];
-  return loop(8, 200, (c, i) => {
+  return loop(12, 180, (c, i) => {
     bunting(c, i);
-    c.blit(['.MM', 'M..', 'M..', '.MM'], 12, 4, { M: GOLD });
-    c.set(15, 5, i % 4 < 2 ? WHITE : GOLD_DIM);
-    const [sx, sy] = sparkle[Math.floor(i / 2)];
-    c.set(sx, sy, WHITE);
-    clawd(c, 0, CLAWD_TOP - hop[i], i === 6);
-    c.rect(12, 12, 3, 3, BOX);
-    c.rect(13, 12, 1, 3, GOLD);
-    c.rect(12, 13, 3, 1, GOLD);
-    c.set(12, 11, GOLD);
-    c.set(14, 11, GOLD);
+    for (const [x, y0, k] of bits) c.set(x, 3 + ((y0 + i) % 12), CONFETTI[k]);
+    c.blit(EID_CRESCENT, 12, 4, { M: GOLD });
+    c.set(15, 6, i % 4 < 2 ? WHITE : GOLD_DIM); // the star twinkles
+    clawd(c, 0, CLAWD_TOP - hop[i], hop[i] === 2);
   });
 }
 
@@ -607,8 +692,9 @@ const LANTERN_RED: Rgb[] = [
   [0xe0, 0x10, 0x10],
   [0xff, 0x30, 0x20],
 ];
-const CRACKER: Rgb = [0xd0, 0x10, 0x10];
-const CRACKER_DARK: Rgb = [0x80, 0x08, 0x08];
+const CRACKER: Rgb = [0xe0, 0x10, 0x10];
+const CORD: Rgb = [0xc0, 0x90, 0x20];
+const SMOKE_GREY: Rgb = [0x80, 0x80, 0x80];
 
 /** A red lantern, rows 0-5: gold cap, round glowing body with a darker rib, gold base. */
 const LANTERN_ART = ['.GGG.', '.RrR.', 'RRrRR', 'RRrRR', '.RrR.', '.GGG.'];
@@ -620,32 +706,63 @@ function redLantern(c: Canvas, x: number, i: number, phase: number) {
   c.set(x + [0, 1, 0, -1][k], 6, GOLD);
 }
 
-/** Clawd under two swaying red lanterns, a string of firecrackers popping beside him. */
+/** Firecrackers on a cord down column 14, one every two rows from row 4; the bottom ones go first. */
+const CRACKER_ROWS = [4, 6, 8, 10, 12];
+
+/** The cord and the crackers still on it (the first `gone` from the bottom have banged). */
+function crackers(c: Canvas, gone: number) {
+  const left = CRACKER_ROWS.slice(0, CRACKER_ROWS.length - gone);
+  c.rect(14, 2, 1, (left.at(-1) ?? 2) - 1, CORD);
+  for (const y of left) {
+    c.rect(13, y, 3, 1, CRACKER);
+    c.set(14, y, GOLD);
+  }
+}
+
+/** A bang at row `y` beside the cord: a white flash with gold and red sparks. */
+function bang(c: Canvas, y: number, big: boolean) {
+  c.set(14, y, WHITE);
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ])
+    c.set(14 + dx, y + dy, GOLD);
+  if (big)
+    for (const [dx, dy] of [
+      [1, 1],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+    ])
+      c.set(14 + dx, y + dy, RED);
+}
+
+/**
+ * Clawd under two swaying red lanterns; the firecrackers beside him are lit at the bottom and bang
+ * one after another up the string (he winces at each), the smoke clears, and a new string is hung.
+ */
 export function chineseNewYearIdle(): Anim {
-  const pops: [number, number][][] = [
-    [[13, 13]],
-    [
-      [12, 12],
-      [14, 14],
-      [15, 12],
-    ],
-    [[14, 13]],
-    [
-      [12, 14],
-      [15, 13],
-      [13, 11],
-    ],
-  ];
-  return loop(8, 200, (c, i) => {
+  const n = CRACKER_ROWS.length;
+  const scene = (c: Canvas, i: number, wince = false) => {
     redLantern(c, 3, i, 0);
     redLantern(c, 9, i, 2);
-    // the firecracker string, hanging from row 2 at column 14
-    c.set(14, 2, GOLD);
-    for (let y = 3; y <= 10; y++) c.set(y % 2 ? 13 : 15, y, y % 4 < 2 ? CRACKER : CRACKER_DARK);
-    for (let y = 3; y <= 10; y++) c.set(14, y, GOLD_DIM);
-    clawd(c, 0, CLAWD_TOP, i === 6);
-    pops[i % 4].forEach(([x, y], k) => c.set(x, y, k === 0 ? WHITE : GOLD));
-  });
+    clawd(c, 0, CLAWD_TOP, wince);
+  };
+  const steps: [number, (c: Canvas) => void][] = [
+    [600, (c) => (scene(c, 0), crackers(c, 0))],
+    [250, (c) => (scene(c, 1), crackers(c, 0), c.set(14, 14, GOLD), c.set(14, 13, CORD))],
+    [200, (c) => (scene(c, 2), crackers(c, 0), c.set(14, 13, WHITE))],
+  ];
+  for (let k = 0; k < n; k++) {
+    const y = CRACKER_ROWS[n - 1 - k];
+    steps.push([170, (c) => (scene(c, 3 + k, true), crackers(c, k + 1), bang(c, y, k % 2 === 0))]);
+    steps.push([170, (c) => (scene(c, 3 + k), crackers(c, k + 1), c.set(13, y + 1, SMOKE_GREY), c.set(15, y - 1, SMOKE_GREY))]);
+  }
+  steps.push([300, (c) => (scene(c, 0), crackers(c, n), c.set(13, 3, SMOKE_GREY), c.set(15, 6, SMOKE_GREY), c.set(14, 9, SMOKE_GREY))]);
+  steps.push([500, (c) => (scene(c, 1), crackers(c, n))]);
+  return story(steps);
 }
 
 /* ---------- the registry ---------- */

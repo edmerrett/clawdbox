@@ -4,7 +4,16 @@ import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clawdSprites } from '../src/anim/clawd.js';
-import { THEMES, activeTheme, christmasIdle, newYearIdle, withTheme } from '../src/anim/themes.js';
+import {
+  THEMES,
+  activeTheme,
+  chineseNewYearIdle,
+  christmasIdle,
+  easterIdle,
+  newYearIdle,
+  valentinesIdle,
+  withTheme,
+} from '../src/anim/themes.js';
 import { PIXELS, STATES, fromAnimFile, loopMs, toAnimFile } from '../src/anim/types.js';
 import { animationBytes } from '../src/protocol/divoom.js';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../src/daemon/settings.js';
@@ -76,6 +85,35 @@ test('New Year: Clawd trots on, lights a rocket, vanishes as it bursts, and a bi
   for (const f of frames.slice(at)) assert.equal(orange(f), 0, 'Clawd has vanished while HNY shows');
   assert.ok(frames.slice(at).length >= 8, 'HNY stays up a good while');
   assert.notDeepEqual(frames[at + 2].pixels, frames[at + 3].pixels, 'HNY shimmers');
+});
+
+test("the stories: Valentine's heart grows and bursts, Easter's chick hatches, the firecrackers go off", () => {
+  const count = (f: { pixels: readonly (readonly number[])[] }, col: readonly number[]) => f.pixels.filter((p) => eq(p, col)).length;
+  const RED = [0xff, 0x20, 0x40];
+  const reds = valentinesIdle().frames.map((f) => count(f, RED));
+  const biggest = reds.indexOf(Math.max(...reds));
+  assert.ok(reds[0] === 0 && Math.max(...reds) >= 40, 'no heart at first, then a big one');
+  assert.ok(
+    reds.slice(biggest).some((n) => n > 0 && n < 20),
+    'it bursts into small ones',
+  );
+  assert.equal(reds.at(-1), 0, 'and they float away');
+
+  const CHICK = [0xff, 0xe0, 0x30];
+  const chicks = easterIdle().frames.map((f) => count(f, CHICK));
+  const hatch = chicks.findIndex((n) => n > 0);
+  assert.ok(hatch > 4, `the egg rocks a while before it hatches (frame ${hatch})`);
+  assert.ok(
+    chicks.slice(hatch).every((n) => n >= 6),
+    'and the chick stays out',
+  );
+
+  const CRACKER = [0xe0, 0x10, 0x10];
+  // only the firecrackers' columns: the lanterns share their red
+  const left = chineseNewYearIdle().frames.map((f) => f.pixels.filter((p, i) => i % 16 >= 13 && eq(p, CRACKER)).length);
+  assert.ok(left[0] >= 10, 'a full string of firecrackers');
+  for (let i = 1; i < left.length; i++) assert.ok(left[i] <= left[i - 1], 'they only ever go off, one after another');
+  assert.equal(left.at(-1), 0, 'until none are left');
 });
 
 test('withTheme overrides only what the theme draws and leaves the base set alone', () => {

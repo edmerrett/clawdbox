@@ -9,9 +9,10 @@
   Halloween (25-31 Oct). Easter, Diwali, Chinese New Year, Ramadan and Eid are worked out each year (Diwali and
   Chinese New Year from the moon and the Sun), so no update is needed when they move.
   Out of season you get the standard idle.
-- Eight new idle animations: Clawd trotting on to light a New Year rocket that bursts into a big "HNY", a Valentine's
-  heart, an Easter egg hatching, a Diwali diya and sparkler, Chinese New Year lanterns and firecrackers, a Ramadan
-  lantern, Eid bunting and a Halloween jack-o'-lantern.
+- Eight new idle animations, most of them little stories: Clawd trotting on to light a New Year rocket that bursts
+  into a big "HNY"; a Valentine's heart that grows, beats and bursts; an Easter egg that rocks, cracks and hatches a
+  chick; a Diwali diya and sparkler; Chinese New Year firecrackers going off one by one under red lanterns; a Ramadan
+  lantern under the crescent moon; Clawd jumping for joy at Eid; and a Halloween jack-o'-lantern.
 - **Choose Themes** in the menu bar: tick the themes you celebrate, untick the rest (also
   `clawdbox themes list | enable <theme> | disable <theme>` and `POST /themes?theme=<theme>&on=1|0`). An unticked
   theme is passed over, so an overlapping one (or the standard idle) shows instead. Themes added later arrive ticked.

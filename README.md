@@ -99,12 +99,12 @@ Code mod below always shows the standard idle.)
 | --- | --- | --- |
 | Christmas | 1 - 26 December | in a Santa hat beside a twinkling tree, snow falling |
 | Happy New Year | 31 December - 1 January | trots on in a party hat and lights a rocket; as it bursts he vanishes and a big HNY shimmers |
-| Valentine's Day | 14 February | rosy-cheeked beside a beating heart, little hearts floating up |
-| Easter | Good Friday - Easter Monday | in bunny ears; an egg rocks, cracks and a chick pops out |
+| Valentine's Day | 14 February | blushes; a heart pops out of him, grows, beats twice and bursts into hearts that float away |
+| Easter | Good Friday - Easter Monday | in bunny ears; a painted egg rocks, cracks, its top flies off and a chick pops out to cheep |
 | Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |
-| Chinese New Year | New Year's Eve and the first week | under two swaying red lanterns, firecrackers popping |
+| Chinese New Year | New Year's Eve and the first week | under swaying red lanterns; a string of firecrackers bangs one by one and he winces at each |
 | Ramadan | the month of Ramadan | under a crescent moon and stars, a lantern glowing |
-| Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | hopping under bunting, a crescent and a present |
+| Eid | Eid al-Fitr (1-3 Shawwal), Eid al-Adha (10-13 Dhu al-Hijjah) | jumping for joy under swinging bunting and a crescent and star, confetti falling |
 | Halloween | 25 - 31 October | in a witch's hat beside a jack-o'-lantern, a bat crossing the moon |
 
 The dates that move are worked out, not listed, so the calendar is right every year without an update: Easter by the
