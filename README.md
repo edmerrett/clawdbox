@@ -98,7 +98,7 @@ Code mod below always shows the standard idle.)
 | Theme | When (built-in) | Clawd… |
 | --- | --- | --- |
 | Christmas | 1 - 26 December | in a Santa hat beside a twinkling tree, snow falling |
-| Happy New Year | 31 December - 1 January | in a party hat, lights a rocket; it bursts and the sparks spell HNY |
+| Happy New Year | 31 December - 1 January | trots on in a party hat and lights a rocket; as it bursts he vanishes and a big HNY shimmers |
 | Valentine's Day | 14 February | rosy-cheeked beside a beating heart, little hearts floating up |
 | Easter | Good Friday - Easter Monday | in bunny ears; an egg rocks, cracks and a chick pops out |
 | Diwali | the five days, Dhanteras to Bhai Dooj | with a sparkler beside a glowing diya, lights twinkling overhead |

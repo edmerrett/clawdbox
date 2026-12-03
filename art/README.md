@@ -22,7 +22,7 @@ The files in `anims/` are generated from the built-in Clawd sprites in `src/anim
 - Minimum feature size 2 px. One-pixel details vanish from more than a metre away.
 - At most ~5 colours per sprite. Keep a fixed palette across all thirteen so transitions do not jump.
 - Share a base pose: same body position in every state so switching does not teleport the character.
-- 2–8 frames per loop, 150–400 ms per frame (`npm test` rejects anything faster than 150 ms). The device streams the whole loop once per state change, so keep each animation under ~5 KB (about 12 frames of a 16-colour sprite).
+- 2–8 frames per loop, 150–400 ms per frame (`npm test` rejects anything faster than 150 ms). A seasonal theme may tell a short story instead (the New Year one runs about 6 s); a state change still cuts in within 1.5 s. The device streams the whole loop once per state change, so keep each animation under ~5 KB (about 12 frames of a 16-colour sprite).
 - Do not darken the art to dim it. Brightness is a device setting (`--brightness`).
 
 ## Workflow A: Aseprite / LibreSprite (recommended)

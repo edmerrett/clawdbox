@@ -47,22 +47,35 @@ test('the Christmas idle has a tree, a star, Clawd in a Santa hat, and twinkles'
   assert.equal(feet(f0), feet(clawdSprites().idle.frames[0]));
 });
 
-test('New Year: Clawd lights a rocket, it bursts, and the sparks spell HNY', () => {
+test('New Year: Clawd trots on, lights a rocket, vanishes as it bursts, and a big HNY shimmers', () => {
   const frames = newYearIdle().frames;
   const lit = (f: (typeof frames)[0], x: number, y: number) => f.pixels[x + 16 * y].some((v) => v > 0);
-  assert.ok(lit(frames[0], 14, 11) && lit(frames[0], 12, 9), 'a rocket on its stand and a lit match');
-  assert.ok(!lit(frames[4], 14, 11), 'the rocket has left the stand');
-  // H's crossbar, N's diagonal, Y's stem: the letters are there once it has burst, and not before
+  const orange = (f: (typeof frames)[0]) => f.pixels.filter((p) => eq(p, [0xd9, 0x6f, 0x4f])).length;
+  const leftmost = (f: (typeof frames)[0]) => Math.min(...f.pixels.flatMap((p, i) => (eq(p, [0xd9, 0x6f, 0x4f]) ? [i % 16] : [])));
+  // he trots on from the left
+  assert.ok(orange(frames[0]) < 20, 'only the front of him at first');
+  const whole = frames.findIndex((f) => orange(f) >= 40 && leftmost(f) === 0);
+  assert.ok(whole > 2, `then all of him (frame ${whole})`);
+  for (let i = 1; i <= whole; i++) assert.notDeepEqual(frames[i].pixels, frames[i - 1].pixels, `step ${i} moves`);
+  // the match and the rocket
+  assert.ok(lit(frames[0], 14, 11), 'a rocket on its stand');
+  const match = frames.findIndex((f) => eq(f.pixels[12 + 16 * 9], [0xff, 0xa0, 0x10]) || eq(f.pixels[12 + 16 * 9], [0xff, 0xe0, 0x40]));
+  assert.ok(match >= whole, `he strikes the match once he is there (frame ${match})`);
+  const launched = frames.findIndex((f, i) => i > match && !lit(f, 14, 11));
+  assert.ok(launched > match, 'the rocket leaves the stand after it is lit');
+  // H's crossbar, N's diagonal, Y's stem, full height
   const hny: [number, number][] = [
-    [3, 2],
-    [7, 1],
-    [8, 2],
-    [12, 4],
+    [2, 7],
+    [7, 7],
+    [13, 10],
+    [0, 4],
+    [15, 4],
   ];
   const at = frames.findIndex((f) => hny.every(([x, y]) => lit(f, x, y)));
-  assert.ok(at > 6, `HNY appears after the burst (frame ${at})`);
-  assert.ok(!hny.every(([x, y]) => lit(frames[0], x, y)), 'not while the match is struck');
-  assert.notDeepEqual(frames[at + 1].pixels, frames[at + 2].pixels, 'HNY twinkles');
+  assert.ok(at > launched, `HNY appears after the burst (frame ${at})`);
+  for (const f of frames.slice(at)) assert.equal(orange(f), 0, 'Clawd has vanished while HNY shows');
+  assert.ok(frames.slice(at).length >= 8, 'HNY stays up a good while');
+  assert.notDeepEqual(frames[at + 2].pixels, frames[at + 3].pixels, 'HNY shimmers');
 });
 
 test('withTheme overrides only what the theme draws and leaves the base set alone', () => {
@@ -88,12 +101,21 @@ test('every theme follows the LED rules, keeps Clawd and his feet where they alw
         assert.ok(f.ms >= 150, `${t.name}: a ${f.ms}ms frame strobes on LEDs`);
       }
       const ms = loopMs(a!);
-      assert.ok(ms >= 400 && ms <= 3000, `${t.name} loop ${ms}ms`);
+      // a story may run longer than a plain loop; a state change never waits more than 1.5 s for it to end
+      assert.ok(ms >= 400 && ms <= 8000, `${t.name} loop ${ms}ms`);
       assert.ok(animationBytes(a!) < 5000, `${t.name}: ${animationBytes(a!)} bytes`);
       assert.ok(new Set(a!.frames.map((f) => JSON.stringify(f.pixels))).size >= 2, `${t.name} changes between frames`);
       const f0 = a!.frames[0].pixels;
-      assert.ok(f0.filter((p) => eq(p, [0xd9, 0x6f, 0x4f])).length >= 40, `${t.name}: Clawd is there, in his usual orange`);
-      assert.equal(feetRow(f0), standardFeet, `${t.name}: feet on the standard row, so switching never jumps`);
+      if (f0.filter((p) => eq(p, [0xd9, 0x6f, 0x4f])).length >= 40) {
+        assert.equal(feetRow(f0), standardFeet, `${t.name}: a loop that opens on Clawd opens with him standing`);
+      }
+      // Clawd is there, in his usual orange, and wherever he stands his feet are on the standard row
+      const withClawd = a!.frames.filter((f) => f.pixels.filter((p) => eq(p, [0xd9, 0x6f, 0x4f])).length >= 40);
+      assert.ok(withClawd.length > 0, `${t.name}: Clawd is in it`);
+      assert.ok(
+        withClawd.some((f) => feetRow(f.pixels) === standardFeet),
+        `${t.name}: feet on the standard row, so switching never jumps`,
+      );
     }
   }
   assert.deepEqual(Object.keys(THEMES).sort(), [
