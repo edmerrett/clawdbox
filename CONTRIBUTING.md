@@ -49,8 +49,8 @@ Releases are cut by CI. Nothing is tagged or built on a laptop.
    (`node scripts/prepare-release.mjs <bump>` does the same edits locally if you would rather open the PR yourself.)
 2. Review the PR and squash-merge it once the checks are green.
 3. The merge changes the version on `main`, which runs the **Release** workflow:
-   - **build**: lint, format, tests and the npm build on macOS, then the menu bar app zip, the npm tarball and
-     `SHA256SUMS`;
+   - **build**: lint, format, tests, the npm build and the menu bar app build on macOS, then the npm tarball and
+     `SHA256SUMS` (covering the tarball and `install.sh`). No app is attached: installs build Clawdbox.app on the Mac;
    - **tag**: signs the annotated tag `v<version>` with `RELEASE_SIGNING_KEY` (from the `release` environment,
      deployable from `main` only). It checks the signature against `scripts/release-signers` as it is now *and* as it
      was in the previous release, the copy installs actually use, before pushing the tag. This job installs nothing,

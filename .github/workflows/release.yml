@@ -90,20 +90,19 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run lint && npm run format:check && npm test && npm run build
-      - name: build the menu bar app
-        run: |
-          menubar/build.sh build
-          ditto -c -k --keepParent menubar/build/Clawdbox.app "Clawdbox.app-${TAG}.zip"
+      # Installs build Clawdbox.app on the user's Mac, and it cannot run without that checkout, so the release
+      # ships no app. Building it here still stops a release whose Swift does not compile.
+      - name: the menu bar app builds
+        run: menubar/build.sh build
       - name: pack the npm tarball
         run: npm pack && mv clawdbox-*.tgz "clawdbox-${TAG}.tgz"
       - name: checksums
-        run: shasum -a 256 "Clawdbox.app-${TAG}.zip" "clawdbox-${TAG}.tgz" install.sh > SHA256SUMS && cat SHA256SUMS
+        run: shasum -a 256 "clawdbox-${TAG}.tgz" install.sh > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           if-no-files-found: error
           path: |
-            Clawdbox.app-${{ needs.plan.outputs.tag }}.zip
             clawdbox-${{ needs.plan.outputs.tag }}.tgz
             install.sh
             SHA256SUMS
@@ -187,7 +186,6 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            dist-release/Clawdbox.app-${{ needs.plan.outputs.tag }}.zip
             dist-release/clawdbox-${{ needs.plan.outputs.tag }}.tgz
             dist-release/install.sh
       - name: publish the GitHub release
@@ -199,4 +197,4 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "clawdbox $TAG" \
             --notes "${notes:-See CHANGELOG.md.}" \
-            "Clawdbox.app-${TAG}.zip" "clawdbox-${TAG}.tgz" SHA256SUMS
+            "clawdbox-${TAG}.tgz" SHA256SUMS
