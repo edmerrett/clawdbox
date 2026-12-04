@@ -21,7 +21,9 @@
 # The whole script is a function so a truncated download cannot run half of it.
 main() {
 set -euo pipefail
-export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+# Fall back to the usual tool folders, after yours: a newer node or python3 earlier on your PATH (pyenv, nvm,
+# asdf) must win over the system's (macOS ships Python 3.9 in /usr/bin).
+export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 REPO_URL="https://github.com/edmerrett/clawdbox"
 DIR=""; TRANSPORT=(--ble); HOOKS=1; LAUNCHD=1; MENUBAR=1; AUTOUPDATE=1; BRIGHTNESS=""
