@@ -59,8 +59,9 @@ Releases are cut by CI. Nothing is tagged or built on a laptop.
 
    Installs pick it up within six hours, or at once with Check for Updates….
 
-If a run fails part-way, fix the cause and run **Release** by hand from `main`: it carries on from where it
-stopped (it tags only if the tag is missing, and publishes only if the release is missing). Any other change to
+If a run fails part-way, fix the cause and run **Release** by hand: from `main` if the tag was not pushed, or with
+the tag picked as the ref if it was (every job builds the commit the run started on). It tags only if the tag is
+missing and publishes only if the release is missing. Any other change to
 `package.json` re-runs the workflow, which does nothing because that version is already released.
 
 A signed tag pushed by hand still works: the Release workflow verifies it against `scripts/release-signers` and
