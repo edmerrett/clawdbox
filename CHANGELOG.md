@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0
+
 ### Added
 - **Themes follow the calendar.** Enable Themes now shows the theme in season, read off the system clock: Christmas
   (1-26 Dec), Happy New Year (31 Dec-1 Jan), Valentine's Day (14 Feb), Easter (Good Friday-Easter Monday), Holi (the
