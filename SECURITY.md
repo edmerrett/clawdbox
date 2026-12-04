@@ -59,8 +59,9 @@ clawdbox runs entirely on your machine.
 
 - `main` changes only through squash-merged pull requests. Every CI job (tests on macOS and Linux, the bridge
   lint, the menu bar app build) and CodeQL must pass. Force-pushes and deletion are blocked.
-- Only repository admins and the Release workflow can create, move or delete `v*` release tags. Each tag must
-  also carry an SSH signature from `scripts/release-signers`, which installs check (above). The workflow signs tags
+- Once pushed, `v*` release tags can only be moved or deleted by repository admins. Creating one takes write access
+  (the Release workflow pushes the tags it signs), and what makes a tag a release is its SSH signature from
+  `scripts/release-signers`, which installs check (above). The workflow signs tags
   with a key held as a secret in the `release` environment, which only `main` can deploy to. The tag job installs
   no dependencies, and it pushes a tag only after checking that installs on the previous release would accept it.
   A tag pushed by hand is re-checked before it is built.

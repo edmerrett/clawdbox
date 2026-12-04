@@ -74,7 +74,7 @@ publishes it without tagging.
    `scripts/release-signers`. Installs read that file from the release they already run, so the key has to ship in
    a release before CI can sign one. Cut that release with a hand-signed tag (below), or the tag job refuses to
    push, because installs would refuse the tag.
-3. `scripts/apply-repo-settings.sh` applies the tag ruleset (GitHub Actions may push `v*` tags), the `release`
+3. `scripts/apply-repo-settings.sh` applies the tag ruleset (pushed `v*` tags cannot be moved or deleted), the `release`
    environment and the setting that lets Prepare Release open PRs.
 4. `gh secret set RELEASE_SIGNING_KEY --env release --repo edmerrett/clawdbox < clawdbox-release-ci`, then delete
    the private key file.
