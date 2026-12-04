@@ -29,6 +29,13 @@
 - `/state`'s `themes` gains `pinned`, `next` (the next wanted theme and its first day), `list` (every theme, whether
   it is wanted, and its next dates) and `calendar` (where the dates came from).
 
+### Changed
+- Releases are tagged, signed and published by GitHub Actions. Installs now also trust the CI release key
+  (`clawdbox-release-ci` in `scripts/release-signers`) alongside the original one; tags signed by neither are still
+  refused.
+- GitHub releases no longer attach a `Clawdbox.app` zip. The app only runs with the checkout `install.sh` sets up,
+  which builds it on your Mac, so installs and updates are unchanged.
+
 ## 0.5.2
 
 ### Fixed
