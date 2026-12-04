@@ -6,8 +6,9 @@
 #
 # What it sets:
 #   - rulesets from .github/rulesets/: main only changes through squash-merged PRs with green CI and
-#     CodeQL, no force-push or deletion; v* release tags can only be created, moved or deleted by admins
-#     and by GitHub Actions (the Release workflow, which signs them; installs refuse unsigned tags)
+#     CodeQL, no force-push or deletion; once pushed, v* release tags can only be moved or deleted by
+#     admins (creating one is open to writers, so the Release workflow can push the tags it signs:
+#     the signature, which installs check, is what makes a tag a release)
 #   - squash merges only, branches deleted after merge
 #   - Dependabot alerts and security updates, secret scanning with push protection, private
 #     vulnerability reporting
@@ -19,6 +20,8 @@ REPO="${1:-edmerrett/clawdbox}"
 command -v gh >/dev/null || { echo "install the GitHub CLI first: brew install gh && gh auth login" >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "sign in first: gh auth login" >&2; exit 1; }
 say() { echo "• $*"; }
+# gh prints an API error's details on stdout, which the calls below discard: show them on failure.
+gh() { local out; if out=$(command gh "$@" 2>&1); then printf '%s\n' "$out"; else printf '%s\n' "$out" >&2; return 1; fi; }
 
 for file in .github/rulesets/*.json; do
   name=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$file")
