@@ -45,9 +45,10 @@ Open an issue with: the Bluetooth name(s) it advertises, whether it pairs as a s
 Releases are cut by CI. Nothing is tagged or built on a laptop.
 1. **Actions → Prepare Release → Run workflow** on `main`, with `patch`, `minor`, `major` or an exact `X.Y.Z`. It
    bumps `package.json` and `package-lock.json`, turns `## Unreleased` in CHANGELOG.md into `## <version>` (it refuses
-   an empty one), pushes `release/v<version>`, opens the release PR and starts CI and CodeQL on it.
+   an empty one), pushes `release/v<version>` and opens the release PR as a draft.
    (`node scripts/prepare-release.mjs <bump>` does the same edits locally if you would rather open the PR yourself.)
-2. Review the PR and squash-merge it once the checks are green.
+2. Review the PR and click **Ready for review**: that runs CI and CodeQL on it. (A PR the workflow token opens starts
+   no workflows, and checks started any other way do not count as its required checks.) Squash-merge it once green.
 3. The merge changes the version on `main`, which runs the **Release** workflow:
    - **build**: lint, format, tests, the npm build and the menu bar app build on macOS, then the npm tarball and
      `SHA256SUMS` (covering the tarball and `install.sh`). No app is attached: installs build Clawdbox.app on the Mac;
