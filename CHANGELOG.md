@@ -29,6 +29,11 @@
 - `/state`'s `themes` gains `pinned`, `next` (the next wanted theme and its first day), `list` (every theme, whether
   it is wanted, and its next dates) and `calendar` (where the dates came from).
 
+### Changed
+- Releases are tagged, signed and published by GitHub Actions. Installs now also trust the CI release key
+  (`clawdbox-release-ci` in `scripts/release-signers`) alongside the original one; tags signed by neither are still
+  refused.
+
 ## 0.5.2
 
 ### Fixed
