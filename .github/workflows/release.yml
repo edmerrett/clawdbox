@@ -115,7 +115,7 @@ jobs:
     timeout-minutes: 5
     environment: release # holds RELEASE_SIGNING_KEY; deployable from main only
     permissions:
-      contents: write # push the tag (the "release tags" ruleset lets GitHub Actions bypass it)
+      contents: write # push the tag (the "release tags" ruleset only stops moving or deleting one)
     env:
       TAG: ${{ needs.plan.outputs.tag }}
       VERSION: ${{ needs.plan.outputs.version }}
