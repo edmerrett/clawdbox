@@ -87,10 +87,10 @@ jobs:
           pkg=$(node -p 'require("./package.json").version')
           test "$pkg" = "$VERSION" || { echo "::error::package.json is $pkg but the release is $VERSION"; exit 1; }
           grep -q "^## \[\?v\?${VERSION}" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $VERSION' section"; exit 1; }
+      # No dependency cache: a release builds from a clean npm ci, so a poisoned cache cannot reach its artifacts.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run lint && npm run format:check && npm test && npm run build
       - name: build the menu bar app

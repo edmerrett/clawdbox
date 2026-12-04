@@ -41,8 +41,8 @@ const log = readFileSync(logPath, 'utf8');
 const lines = log.split('\n');
 const start = lines.findIndex((l) => /^## Unreleased\s*$/.test(l));
 if (start < 0) fail('CHANGELOG.md has no "## Unreleased" section');
-const esc = next.replace(/\./g, '\\.');
-if (lines.some((l) => new RegExp(`^## \\[?v?${esc}\\b`).test(l))) fail(`CHANGELOG.md already has a ${next} section`);
+const headingVersion = (l) => /^## \[?v?(\d+\.\d+\.\d+)\b/.exec(l)?.[1];
+if (lines.some((l) => headingVersion(l) === next)) fail(`CHANGELOG.md already has a ${next} section`);
 let end = lines.findIndex((l, i) => i > start && /^## /.test(l));
 if (end < 0) end = lines.length;
 if (!lines.slice(start + 1, end).some((l) => /^\s*[-*]\s+\S/.test(l)))
