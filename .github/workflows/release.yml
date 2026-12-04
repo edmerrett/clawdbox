@@ -1,63 +1,207 @@
 name: Release
+# Cuts and publishes a release:
+#   - a push to main that changes package.json's version (merging a Prepare Release PR): build and test
+#     that commit, sign and push the v<version> tag, then publish the GitHub release;
+#   - a v* tag pushed by hand (signed with a key in scripts/release-signers): build and publish it;
+#   - run by hand from main: finish whatever the last run did not (tag, release, or both).
+# Nothing happens when the version is already tagged and released, so other package.json edits are no-ops.
 on:
   push:
+    branches: [main]
+    paths: [package.json]
     tags: ['v*']
+  workflow_dispatch:
 permissions: {}
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 jobs:
-  release:
-    runs-on: macos-latest
-    timeout-minutes: 30
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: write # create the GitHub release
-      id-token: write # sign the build provenance attestation
-      attestations: write
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      need_tag: ${{ steps.plan.outputs.need_tag }}
+      skip: ${{ steps.plan.outputs.skip }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet --force --tags origin
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag=$GITHUB_REF_NAME; need_tag=false
+            sha=$(git rev-parse "refs/tags/$tag^{commit}")
+          else
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::releases are cut from main, not $GITHUB_REF"; exit 1; }
+            tag="v$(node -p 'require("./package.json").version')"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              need_tag=false; sha=$(git rev-parse "refs/tags/$tag^{commit}")
+            else
+              need_tag=true; sha=$GITHUB_SHA
+            fi
+          fi
+          version=${tag#v}
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag is already tagged and released; nothing to do" | tee -a "$GITHUB_STEP_SUMMARY"
+            skip=true
+          else
+            skip=false
+            echo "releasing $tag from $sha (tag it here: $need_tag)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          printf 'version=%s\ntag=%s\nsha=%s\nneed_tag=%s\nskip=%s\n' "$version" "$tag" "$sha" "$need_tag" "$skip" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.skip == 'false'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.sha }}
       # Same check installs make: an annotated tag signed by a key in scripts/release-signers.
       # (Installs read that file from the version they already run; here it comes from the tag.)
-      - name: the tag must be signed by a release key
+      - name: an existing tag must be signed by a release key
+        if: needs.plan.outputs.need_tag == 'false'
         run: |
-          git fetch --no-tags --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-          scripts/verify-release.sh scripts/release-signers "$GITHUB_REF_NAME"
+          git fetch --no-tags --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          scripts/verify-release.sh scripts/release-signers "$TAG"
+      - name: package.json and CHANGELOG.md must name the version
+        run: |
+          pkg=$(node -p 'require("./package.json").version')
+          test "$pkg" = "$VERSION" || { echo "::error::package.json is $pkg but the release is $VERSION"; exit 1; }
+          grep -q "^## \[\?v\?${VERSION}" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $VERSION' section"; exit 1; }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run lint && npm test && npm run build
-      - name: the tag must match package.json and have a CHANGELOG section
-        run: |
-          pkg=$(node -p 'require("./package.json").version')
-          test "v$pkg" = "$GITHUB_REF_NAME" || { echo "package.json is $pkg but the tag is $GITHUB_REF_NAME"; exit 1; }
-          grep -q "^## \[\?v\?${pkg}" CHANGELOG.md || { echo "CHANGELOG.md has no '## $pkg' section"; exit 1; }
+      - run: npm run lint && npm run format:check && npm test && npm run build
       - name: build the menu bar app
         run: |
           menubar/build.sh build
-          ditto -c -k --keepParent menubar/build/Clawdbox.app "Clawdbox.app-${GITHUB_REF_NAME}.zip"
+          ditto -c -k --keepParent menubar/build/Clawdbox.app "Clawdbox.app-${TAG}.zip"
       - name: pack the npm tarball
-        run: npm pack && mv clawdbox-*.tgz "clawdbox-${GITHUB_REF_NAME}.tgz"
+        run: npm pack && mv clawdbox-*.tgz "clawdbox-${TAG}.tgz"
       - name: checksums
-        run: shasum -a 256 "Clawdbox.app-${GITHUB_REF_NAME}.zip" "clawdbox-${GITHUB_REF_NAME}.tgz" install.sh > SHA256SUMS && cat SHA256SUMS
+        run: shasum -a 256 "Clawdbox.app-${TAG}.zip" "clawdbox-${TAG}.tgz" install.sh > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          if-no-files-found: error
+          path: |
+            Clawdbox.app-${{ needs.plan.outputs.tag }}.zip
+            clawdbox-${{ needs.plan.outputs.tag }}.tgz
+            install.sh
+            SHA256SUMS
+
+  # The only job that sees the signing key: no dependencies are installed and nothing from npm runs here.
+  tag:
+    needs: [plan, build]
+    if: needs.plan.outputs.need_tag == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release # holds RELEASE_SIGNING_KEY; deployable from main only
+    permissions:
+      contents: write # push the tag (the "release tags" ruleset lets GitHub Actions bypass it)
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: sign the tag
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "::error::the release environment has no RELEASE_SIGNING_KEY secret (see CONTRIBUTING.md)"; exit 1; }
+          install -m 600 /dev/null "$RUNNER_TEMP/signing-key"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/signing-key"
+          git fetch --quiet --force --tags origin
+          git -c user.name='clawdbox release' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            -c gpg.format=ssh -c gpg.ssh.program=ssh-keygen -c user.signingkey="$RUNNER_TEMP/signing-key" \
+            tag -s "$TAG" -m "clawdbox $VERSION" "$SHA"
+          rm -f "$RUNNER_TEMP/signing-key"
+      # Never push a tag that installs would refuse: they check it against release-signers as it is in the
+      # release they already run, so check it against the newest earlier release's file as well as this one's.
+      - name: installs must trust the signature
+        run: |
+          set -euo pipefail
+          scripts/verify-release.sh scripts/release-signers "$TAG"
+          prev=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -vx "$TAG" | head -1 || true)
+          if [ -n "$prev" ]; then
+            git show "$prev:scripts/release-signers" > "$RUNNER_TEMP/prev-signers"
+            scripts/verify-release.sh "$RUNNER_TEMP/prev-signers" "$TAG" ||
+              { echo "::error::installs on $prev would refuse $TAG: its scripts/release-signers does not trust the CI key yet"; exit 1; }
+          fi
+      - name: push the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push origin "refs/tags/$TAG"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/signing-key"
+
+  publish:
+    needs: [plan, build, tag]
+    if: always() && needs.build.result == 'success' && (needs.tag.result == 'success' || needs.tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # sign the build provenance attestation
+      attestations: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.sha }}
+          sparse-checkout: CHANGELOG.md
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist-release
       # Anyone can check a download came from this workflow: gh attestation verify FILE --repo edmerrett/clawdbox
       - name: build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            Clawdbox.app-${{ github.ref_name }}.zip
-            clawdbox-${{ github.ref_name }}.tgz
-            install.sh
+            dist-release/Clawdbox.app-${{ needs.plan.outputs.tag }}.zip
+            dist-release/clawdbox-${{ needs.plan.outputs.tag }}.tgz
+            dist-release/install.sh
       - name: publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pkg=$(node -p 'require("./package.json").version')
-          notes=$(awk -v v="$pkg" '/^## /{p = index($0, v) > 0} p' CHANGELOG.md | tail -n +2)
-          gh release create "$GITHUB_REF_NAME" \
-            --title "clawdbox $GITHUB_REF_NAME" \
+          notes=$(awk -v v="$VERSION" '/^## /{p = index($0, v) > 0} p' CHANGELOG.md | tail -n +2)
+          cd dist-release
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "clawdbox $TAG" \
             --notes "${notes:-See CHANGELOG.md.}" \
-            "Clawdbox.app-${GITHUB_REF_NAME}.zip" "clawdbox-${GITHUB_REF_NAME}.tgz" SHA256SUMS
+            "Clawdbox.app-${TAG}.zip" "clawdbox-${TAG}.tgz" SHA256SUMS

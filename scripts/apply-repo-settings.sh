@@ -7,10 +7,12 @@
 # What it sets:
 #   - rulesets from .github/rulesets/: main only changes through squash-merged PRs with green CI and
 #     CodeQL, no force-push or deletion; v* release tags can only be created, moved or deleted by admins
+#     and by GitHub Actions (the Release workflow, which signs them; installs refuse unsigned tags)
 #   - squash merges only, branches deleted after merge
 #   - Dependabot alerts and security updates, secret scanning with push protection, private
 #     vulnerability reporting
-#   - Actions: workflow tokens read-only by default, and workflows cannot approve PRs
+#   - Actions: workflow tokens read-only by default; workflows may open PRs (Prepare Release)
+#   - a "release" environment, deployable from main only, for the RELEASE_SIGNING_KEY secret
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="${1:-edmerrett/clawdbox}"
@@ -49,7 +51,20 @@ say "merges: squash only; branches deleted after merge; secret scanning and push
 gh api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null && say "Dependabot alerts on"
 gh api -X PUT "repos/$REPO/automated-security-fixes" >/dev/null && say "Dependabot security updates on"
 gh api -X PUT "repos/$REPO/private-vulnerability-reporting" >/dev/null && say "private vulnerability reporting on"
+# Prepare Release opens the release PR with the workflow token. GitHub ties "create" and "approve" pull
+# requests to one switch; approvals carry no weight here (main needs none), merging still takes a person.
 gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
-  -F can_approve_pull_request_reviews=false -f default_workflow_permissions=read >/dev/null
-say "Actions: read-only workflow tokens by default; workflows cannot approve PRs"
+  -F can_approve_pull_request_reviews=true -f default_workflow_permissions=read >/dev/null
+say "Actions: read-only workflow tokens by default; workflows may open PRs (Prepare Release)"
+
+# The release environment holds the tag signing key, and only main can deploy to it.
+gh api -X PUT "repos/$REPO/environments/release" --input - >/dev/null <<'JSON'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+JSON
+gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main ||
+  gh api -X POST "repos/$REPO/environments/release/deployment-branch-policies" -f name=main -f type=branch >/dev/null
+say "environment \"release\": deployable from main only"
+if ! gh secret list --env release --repo "$REPO" 2>/dev/null | grep -q '^RELEASE_SIGNING_KEY'; then
+  echo "  ! add the tag signing key: gh secret set RELEASE_SIGNING_KEY --env release --repo $REPO < KEYFILE"
+fi
 echo "done. Review them at https://github.com/$REPO/settings/rules"

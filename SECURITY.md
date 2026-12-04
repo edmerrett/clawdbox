@@ -31,10 +31,11 @@ clawdbox runs entirely on your machine.
   The six-hourly auto-updater is installed by default (`--no-auto-update` to skip it). It installs a `v*` tag only
   when the tag is an annotated tag, named as its ref says, with a good SSH signature from a key in
   `scripts/release-signers`. That file is read from the checkout already installed, so a new tag cannot vouch for
-  itself, and the verifier is pinned to `ssh-keygen` whatever your git config says. Push access to the repository
-  alone therefore cannot ship an update: it also takes the release signing key. A tag that fails the check is
-  refused (and blocks updates until it is removed or replaced), and nothing on `main` reaches an install until it is
-  tagged. `--main` follows `main` without signature checks. Git checks each object's hash and `npm ci` checks every
+  itself, and the verifier is pinned to `ssh-keygen` whatever your git config says. Pushing a tag alone therefore
+  cannot ship an update: it also takes a release signing key. Releases are signed in CI after a version bump merges
+  to `main`, so merging to `main` (which takes a person, through a reviewed, CI-green pull request) is what ships
+  one. A tag that fails the check is refused (and blocks updates until it is removed or replaced), and nothing on
+  `main` reaches an install until it is tagged. `--main` follows `main` without signature checks. Git checks each object's hash and `npm ci` checks every
   package against the sha512 in `package-lock.json`; the Python bridge dependency is pinned by version only.
   The daemon's only network egress is one `git ls-remote` of this repository every six hours (`--no-update-check`
   disables it); the updater, when enabled, fetches from GitHub, npm and PyPI.
@@ -58,8 +59,11 @@ clawdbox runs entirely on your machine.
 
 - `main` changes only through squash-merged pull requests. Every CI job (tests on macOS and Linux, the bridge
   lint, the menu bar app build) and CodeQL must pass. Force-pushes and deletion are blocked.
-- Only repository admins can create, move or delete `v*` release tags. Each tag must also carry an SSH signature
-  from `scripts/release-signers`, which installs check (above) and the release workflow re-checks before building.
+- Only repository admins and the Release workflow can create, move or delete `v*` release tags. Each tag must
+  also carry an SSH signature from `scripts/release-signers`, which installs check (above). The workflow signs tags
+  with a key held as a secret in the `release` environment, which only `main` can deploy to. The tag job installs
+  no dependencies, and it pushes a tag only after checking that installs on the previous release would accept it.
+  A tag pushed by hand is re-checked before it is built.
 - Releases are built by GitHub Actions with a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations):
   `gh attestation verify <file> --repo edmerrett/clawdbox` proves a download came from that workflow.
 - Workflows run with read-only tokens unless a job needs more, pin every action to a commit SHA, and do not keep

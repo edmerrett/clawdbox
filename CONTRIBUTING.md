@@ -42,21 +42,52 @@ Open an issue with: the Bluetooth name(s) it advertises, whether it pairs as a s
 `node dist/cli.js diag --mac <addr>` and `node dist/cli.js ble-scan`.
 
 ## Releasing
-1. In a PR, bump `version` in `package.json` and `package-lock.json` and turn `## Unreleased` in CHANGELOG.md into
-   `## <version>`. Merge it once CI is green.
-2. Tag the merged commit on `main` with a **signed** annotated tag, check it, and push it:
-   ```bash
-   git fetch origin main --tags
-   git tag -s v<version> -m "clawdbox <version>" origin/main
-   git show v<version>:package.json | grep '"version"'          # must be <version>
-   scripts/verify-release.sh scripts/release-signers v<version> # must print Good "git" signature
-   git push origin v<version>
-   ```
-   Tag only after the version bump is on `main`. The release workflow refuses a tag that does not match
-   `package.json`, or that is not signed by a key in `scripts/release-signers`, and installs refuse unsigned tags
-   too. `git config tag.gpgSign true` stops you forgetting `-s`.
-3. Pushing the tag runs the release workflow, which publishes the GitHub release with build provenance. Installs
-   pick it up within six hours, or at once with Check for Updates….
+Releases are cut by CI. Nothing is tagged or built on a laptop.
+1. **Actions → Prepare Release → Run workflow** on `main`, with `patch`, `minor`, `major` or an exact `X.Y.Z`. It
+   bumps `package.json` and `package-lock.json`, turns `## Unreleased` in CHANGELOG.md into `## <version>` (it refuses
+   an empty one), pushes `release/v<version>`, opens the release PR and starts CI and CodeQL on it.
+   (`node scripts/prepare-release.mjs <bump>` does the same edits locally if you would rather open the PR yourself.)
+2. Review the PR and squash-merge it once the checks are green.
+3. The merge changes the version on `main`, which runs the **Release** workflow:
+   - **build**: lint, format, tests and the npm build on macOS, then the menu bar app zip, the npm tarball and
+     `SHA256SUMS`;
+   - **tag**: signs the annotated tag `v<version>` with `RELEASE_SIGNING_KEY` (from the `release` environment,
+     deployable from `main` only). It checks the signature against `scripts/release-signers` as it is now *and* as it
+     was in the previous release, the copy installs actually use, before pushing the tag. This job installs nothing,
+     so no dependency code runs next to the key;
+   - **publish**: build provenance attestation, then the GitHub release with the CHANGELOG section as its notes.
+
+   Installs pick it up within six hours, or at once with Check for Updates….
+
+If a run fails part-way, fix the cause and run **Release** by hand from `main`: it carries on from where it
+stopped (it tags only if the tag is missing, and publishes only if the release is missing). Any other change to
+`package.json` re-runs the workflow, which does nothing because that version is already released.
+
+A signed tag pushed by hand still works: the Release workflow verifies it against `scripts/release-signers` and
+publishes it without tagging.
+
+### One-time setup (repository admin)
+1. Create the CI signing key **on your machine**, with no passphrase (CI cannot type one):
+   `ssh-keygen -t ed25519 -N '' -C clawdbox-release-ci -f clawdbox-release-ci`.
+2. Trust it: add `clawdbox-release-ci namespaces="git" <contents of clawdbox-release-ci.pub>` to
+   `scripts/release-signers`. Installs read that file from the release they already run, so the key has to ship in
+   a release before CI can sign one. Cut that release with a hand-signed tag (below), or the tag job refuses to
+   push, because installs would refuse the tag.
+3. `scripts/apply-repo-settings.sh` applies the tag ruleset (GitHub Actions may push `v*` tags), the `release`
+   environment and the setting that lets Prepare Release open PRs.
+4. `gh secret set RELEASE_SIGNING_KEY --env release --repo edmerrett/clawdbox < clawdbox-release-ci`, then delete
+   the private key file.
+
+To rotate the CI key, add the new key to `scripts/release-signers` in one release and remove the old one in the next.
+
+### Tagging by hand
+For the bridge release above, or if CI is unavailable. Merge the version bump first, then:
+```bash
+git fetch origin main --tags
+git tag -s v<version> -m "clawdbox <version>" origin/main
+scripts/verify-release.sh scripts/release-signers v<version> # must print Good "git" signature
+git push origin v<version>
+```
 
 ## Pull requests
 Keep them focused. `main` only changes through squash-merged PRs, and every check must pass: lint, format and tests
