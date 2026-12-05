@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.1
+
 ### Fixed
 - The installer uses the `python3` and `node` first on your PATH (pyenv, nvm, asdf…). Before, it put the system
   folders first, so with pyenv it found macOS's Python 3.9 and stopped, asking for 3.10 or newer.
