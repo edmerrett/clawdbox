@@ -2,9 +2,10 @@ name: CI
 on:
   push:
     branches: [main]
+  # ready_for_review: Prepare Release opens its PR as a draft with the workflow token, which starts no
+  # workflows; marking it ready (a person) runs the checks, and only pull_request runs count as required checks.
   pull_request:
-  # Prepare Release starts this on its release branch: a PR opened by a workflow gets no pull_request run.
-  workflow_dispatch:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 concurrency:

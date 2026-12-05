@@ -1,6 +1,7 @@
 name: Prepare Release
 # Run from the Actions tab: bumps the version, turns "## Unreleased" into the new version's section and
-# opens a release pull request. Merging it (once CI is green) makes the Release workflow tag and publish.
+# opens it as a draft release pull request. Mark it "Ready for review" to run CI (a PR the workflow token opens
+# starts no workflows); merging it once green makes the Release workflow tag and publish.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +20,6 @@ jobs:
     permissions:
       contents: write # push the release branch
       pull-requests: write # open the release pull request
-      actions: write # start CI on it (pushes and PRs made with the workflow token start no workflows)
     steps:
       - name: only from main
         if: github.ref != 'refs/heads/main'
@@ -54,25 +54,21 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
-      - name: open the release pull request and start its checks
+      - name: open the release pull request (a draft)
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.bump.outputs.version }}
           BRANCH: ${{ steps.bump.outputs.branch }}
         run: |
           notes=$(awk -v v="$VERSION" '/^## /{p = index($0, v) > 0} p' CHANGELOG.md | tail -n +2)
-          body=$(printf '## What and why\n\nRelease %s. Merging this tags `v%s` and publishes the release.\n\n## How it was tested\n\nCI on this branch, then the Release workflow builds and tests again before it tags.\n\n## Release notes\n%s\n' "$VERSION" "$VERSION" "$notes")
+          body=$(printf '## What and why\n\nRelease %s. Merging this tags `v%s` and publishes the release.\n\n**Mark it Ready for review to run CI.** A PR opened by a workflow starts no checks until a person acts on it.\n\n## How it was tested\n\nCI on this branch, then the Release workflow builds and tests again before it tags.\n\n## Release notes\n%s\n' "$VERSION" "$VERSION" "$notes")
           if url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$VERSION" -f head="$BRANCH" -f base=main \
-                -f body="$body" --jq .html_url 2>pr.err); then
+                -F draft=true -f body="$body" --jq .html_url 2>pr.err); then
             echo "opened $url"
-            echo "Release pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+            echo "Release pull request (mark it Ready for review to run CI): $url" >> "$GITHUB_STEP_SUMMARY"
           else
             cat pr.err
             link="https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1"
             echo "::warning::could not open the pull request (Settings → Actions → General → Allow GitHub Actions to create and approve pull requests). Open it yourself: $link"
             echo "Open the release pull request: $link" >> "$GITHUB_STEP_SUMMARY"
           fi
-          # Required checks match by name on the branch's head commit, so dispatched runs satisfy them.
-          for wf in ci.yml codeql.yml; do
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/dispatches" -f ref="$BRANCH"
-          done
