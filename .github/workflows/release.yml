@@ -85,7 +85,7 @@ jobs:
           test "$pkg" = "$VERSION" || { echo "::error::package.json is $pkg but the release is $VERSION"; exit 1; }
           grep -q "^## \[\?v\?${VERSION}" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $VERSION' section"; exit 1; }
       # No dependency cache: a release builds from a clean npm ci, so a poisoned cache cannot reach its artifacts.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
